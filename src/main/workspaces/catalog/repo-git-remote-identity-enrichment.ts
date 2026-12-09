@@ -5,6 +5,7 @@ import {
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
 import { githubAvatarIcon, type RepoIcon } from '../../../shared/repository/appearance/repo-icon'
 import { isUnresolvedSshHostAlias } from '../../../shared/git/remotes/git-remote-host-alias'
@@ -73,7 +74,7 @@ function getCurrentRepo(store: RepoIdentityStore, snapshot: Repo): Repo | undefi
 function isSameProbedRepo(snapshot: Repo, current: Repo | undefined): current is Repo {
   return (
     !!current &&
-    current.kind !== 'folder' &&
+    !isFolderRepo(current) &&
     current.path === snapshot.path &&
     getRepoExecutionHostId(current) === getRepoExecutionHostId(snapshot)
   )
@@ -216,9 +217,7 @@ function isIdentityRefreshDue(repo: Repo, now: number): boolean {
 }
 
 function retireRemovedLocations(allRepos: Repo[]): void {
-  const liveKeys = new Set(
-    allRepos.filter((repo) => repo.kind !== 'folder').map(getRepoLocationKey)
-  )
+  const liveKeys = new Set(allRepos.filter((repo) => !isFolderRepo(repo)).map(getRepoLocationKey))
   for (const locationKey of probeRetryAfterByLocation.keys()) {
     if (!liveKeys.has(locationKey)) {
       probeRetryAfterByLocation.delete(locationKey)
@@ -237,7 +236,7 @@ function selectEnrichmentCandidates(store: RepoIdentityStore): Repo[] {
   const now = Date.now()
   const repos = store
     .getRepos()
-    .filter((repo) => repo.kind !== 'folder' && getRepoProbeHostId(repo) !== null)
+    .filter((repo) => !isFolderRepo(repo) && getRepoProbeHostId(repo) !== null)
   // Retry settled null markers: repos can gain remotes later.
   const candidates = repos.filter((repo) => !repo.gitRemoteIdentity)
   let refreshes = 0

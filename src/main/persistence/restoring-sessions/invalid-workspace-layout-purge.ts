@@ -18,7 +18,7 @@ import {
   collectPersistedWorktreeIdsForSessionHydration
 } from '../../../shared/worktree/catalog/degraded-repo-worktree-validity'
 import { getRepoIdFromWorktreeId, repoCatalogCoversWorktree } from '../../../shared/worktree/id'
-import { getRepoKind } from '../../../shared/repository/repo-kind'
+import { getRepoWorkspaceLayout, isFolderRepo } from '../../../shared/repository/repo-kind'
 import type { Repo } from '../../../shared/repository/repo-types'
 import {
   hostWorktreeTarget,
@@ -121,7 +121,7 @@ export function dropWorkspacesTheListingInvalidates(
   // One host's scan cannot invalidate keys shared by same-ID repos on other hosts.
   const repos = store.getRepos()
   const [repo, duplicate] = repos.filter((candidate) => candidate.id === repoId)
-  if (!repo || duplicate || (result.repoKind && getRepoKind(repo) !== result.repoKind)) {
+  if (!repo || duplicate || (result.repoKind && getRepoWorkspaceLayout(repo) !== result.repoKind)) {
     return
   }
   const { path } = repo
@@ -134,7 +134,7 @@ export function dropWorkspacesTheListingInvalidates(
     },
     (key) => {
       const worktreeId = normalizeWorkspaceSessionKeyToWorkspaceId(key)
-      return getRepoKind(repo) === 'folder'
+      return isFolderRepo(repo)
         ? path !== undefined && repoCatalogCoversWorktree({ ...repo, path }, worktreeId)
         : getRepoIdFromWorktreeId(worktreeId) === repoId
     }

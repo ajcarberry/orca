@@ -32,7 +32,9 @@ function snapshotRepo(value: unknown): HostRepoCatalogSnapshotRepo | null {
     displayName: value.displayName,
     badgeColor: typeof value.badgeColor === 'string' ? value.badgeColor : DEFAULT_REPO_BADGE_COLOR,
     addedAt: typeof value.addedAt === 'number' ? value.addedAt : 0,
-    ...(value.kind === 'git' || value.kind === 'folder' ? { kind: value.kind } : {}),
+    ...(value.kind === 'git' || value.kind === 'folder' || value.kind === 'lore'
+      ? { kind: value.kind }
+      : {}),
     // Part of row identity: on a host's row it names that host's nested SSH target.
     ...(typeof value.connectionId === 'string' ? { connectionId: value.connectionId } : {})
   }

@@ -1,5 +1,6 @@
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { resolveLocalGitUsernameDetailed } from '../../git/repositories/git-username'
 import { blockedWslDistroForPath, wslDistroForPath } from '../../wsl/filesystem/wsl-unc-access-gate'
 import { outsideWslUserAct } from '../../wsl/discovery/wsl-user-act-scope'
@@ -32,7 +33,7 @@ async function enrichRepoGitUsernamesInBackground(
 ): Promise<void> {
   const repos = store.getRepos()
   const liveLocations = new Set(
-    repos.filter((repo) => repo.kind !== 'folder' && !repo.connectionId).map(getRepoLocationKey)
+    repos.filter((repo) => !isFolderRepo(repo) && !repo.connectionId).map(getRepoLocationKey)
   )
   for (const location of attemptedLocations) {
     if (!liveLocations.has(location)) {
@@ -41,9 +42,7 @@ async function enrichRepoGitUsernamesInBackground(
   }
   const candidates = repos.filter(
     (repo) =>
-      repo.kind !== 'folder' &&
-      !repo.connectionId &&
-      !attemptedLocations.has(getRepoLocationKey(repo))
+      !isFolderRepo(repo) && !repo.connectionId && !attemptedLocations.has(getRepoLocationKey(repo))
   )
   let changed = false
   for (const repo of candidates) {

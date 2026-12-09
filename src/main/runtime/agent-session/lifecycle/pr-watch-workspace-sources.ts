@@ -5,6 +5,7 @@ import { hostedReviewSshConnectionId } from '../../../source-control/hosted-revi
 import type { ProjectRuntimeResolutionStore } from '../../../workspaces/execution-host/local-project-runtime-resolution'
 import { getLocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import type { PRWatchRuntimeDeps } from './pr-watch-runtime'
+import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 
 type WorkspaceSourcesRuntime = {
   resolveRuntimeFileTarget(selector: string): Promise<{
@@ -40,7 +41,7 @@ export function prWatchWorkspaceSources(
       )
       const repo = runtime.store().getRepo(worktree.repoId)
       const branch = worktree.git.branch.replace(/^refs\/heads\//u, '')
-      if (repo?.kind === 'folder') {
+      if (repo && isFolderRepo(repo)) {
         return 'not-git'
       }
       // A detached checkout stays usable: pushes name their branch and created PRs their number.

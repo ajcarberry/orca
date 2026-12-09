@@ -11,6 +11,7 @@ import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '../../workspaces/catalog/workspace-record-fields'
+import type { RepoKind } from '../../../../../shared/repository/repo-types'
 
 /** Reopening Browse workspaces within this window reuses the last host-qualified fleet scan. */
 export const WORKSPACE_CLEANUP_SCAN_FRESHNESS_MS = 2 * 60 * 1000
@@ -23,7 +24,7 @@ export type WorkspaceCleanupFreshnessState = Pick<
     repos?: readonly {
       id: string
       path: string
-      kind?: 'git' | 'folder'
+      kind?: RepoKind
       connectionId?: string | null
       executionHostId?: ExecutionHostId | null
     }[]

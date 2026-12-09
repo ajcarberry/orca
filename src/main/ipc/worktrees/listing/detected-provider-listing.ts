@@ -10,7 +10,7 @@ import {
 import type { Store } from '../../../persistence/loading-store/store'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { DetectedWorktreeListResult } from '../../../../shared/worktree/types'
-import { getRepoKind, isFolderRepo } from '../../../../shared/repository/repo-kind'
+import { getRepoWorkspaceLayout, isFolderRepo } from '../../../../shared/repository/repo-kind'
 import { projectWorktreeLineageWithHostPeers } from '../../../workspaces/catalog/worktree-lineage-host-peers'
 import type { DirectSshDetectedWorktreeRequest } from '../../../../shared/worktree/catalog/detected-worktree-provider-contract'
 import { isAdmissibleDirectSshAuthority } from '../../../../shared/remote-runtime/ssh/ssh-retained-payload-admission'
@@ -72,7 +72,7 @@ export async function listDetectedWorktreesForCapturedRepo(
   overtakenRescans = 0
 ): Promise<DetectedWorktreeListResult | { providerAbortStatus: 'canceled' | 'timed-out' } | null> {
   // Unserved SSH ownership permits metadata listing only, never local Git.
-  const repoKind = getRepoKind(repo)
+  const repoKind = getRepoWorkspaceLayout(repo)
   const connectionId = getRepoDialableSshTargetId(repo)
   const abortedResult = () =>
     providerAbort?.signal.aborted

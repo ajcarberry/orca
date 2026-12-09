@@ -3,6 +3,7 @@ import { syncRuntimeGitForkDefaultBranch } from '../../runtime/source-control/gi
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { getRepoMainWorktreeId } from '../../../../shared/worktree/id'
 import { ipcOrRuntimeTargetForHostId } from '../../runtime/rpc/targets/runtime-client-target'
+import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 
 export const SAFE_AUTO_FORK_SYNC_COOLDOWN_MS = 10 * 60 * 1000
 
@@ -35,7 +36,7 @@ export function scheduleSafeAutoForkSync(repos: readonly Repo[]): void {
   const now = Date.now()
   pruneSafeAutoForkSyncAttempts(now)
   for (const repo of repos) {
-    if (repo.kind === 'folder' || repo.forkSyncMode !== 'safe-auto' || !repo.upstream) {
+    if (isFolderRepo(repo) || repo.forkSyncMode !== 'safe-auto' || !repo.upstream) {
       continue
     }
     const key = getSafeAutoForkSyncKey(repo)

@@ -7,7 +7,7 @@ import {
 import type { WorktreeSliceGet, WorktreeSliceSet } from './worktree-slice-types'
 import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { findRepoForHost } from '../../../repos/repo-host-identity'
-import { getRepoKind } from '../../../../../../shared/repository/repo-kind'
+import { getRepoWorkspaceLayout } from '../../../../../../shared/repository/repo-kind'
 import { getCurrentDirectSshAuthority } from './direct-ssh-authority'
 import { listDetectedWorktreesForRepoCoalesced } from './detected-worktree-refresh'
 import { worktreeListingRefusal } from './detected-worktree-refresh-admission'
@@ -48,7 +48,7 @@ export function createFetchDetectedWorktrees(
         await fetchKnownSshWorktreesForRepo(set, repoId, parsedHost.id)
         return null
       }
-      const repoKind = repoOwner ? getRepoKind(repoOwner) : undefined
+      const repoKind = repoOwner ? getRepoWorkspaceLayout(repoOwner) : undefined
       const refresh = await listDetectedWorktreesForRepoCoalesced(repoId, {
         executionHostId: hostId,
         repoKind,

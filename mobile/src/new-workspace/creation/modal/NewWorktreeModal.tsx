@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard } from 'react-native'
 import { getComposerRepoWorktreeBranches } from '../../../../../src/shared/new-workspace/composer-branch-selection'
 import { getProjectIdentityKey } from '../../../../../src/shared/project/host-setup/project-host-setup-projection'
+import { isFolderRepo } from '../../../../../src/shared/repository/repo-kind'
 import { shouldPreserveWorkspaceSourceOnRepoChange } from '../../../../../src/shared/new-workspace/workspace-source'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { SmartModeAvailabilityInput } from '../../source-selection/mobile-smart-source-modes'
@@ -171,7 +172,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
       composer.setName(folderLaunch.name)
     }
   }, [composer, folderLaunch])
-  const selectedRepoIsGit = selectedRepo ? selectedRepo.kind !== 'folder' : true
+  const selectedRepoIsGit = selectedRepo ? !isFolderRepo(selectedRepo) : true
   useWorktreeCreateBasePrefetch({
     client: visible ? client : null,
     repoId: selectedRepo?.id ?? null,

@@ -1,10 +1,11 @@
+import { isFolderRepo } from '../../../../src/shared/repository/repo-kind'
 import {
   getTaskProjectPickerGroups,
   type TaskRepo
 } from '../../../../src/shared/work-items/task-repo-selection'
 
 export function isHostedTaskRepo(repo: Pick<TaskRepo, 'kind'>): boolean {
-  return repo.kind !== 'folder'
+  return !isFolderRepo(repo)
 }
 
 /** The hosted repos a list reads: one per project, as desktop reads them, so a twin on another host doesn't list every item twice. Empty selection means all. */

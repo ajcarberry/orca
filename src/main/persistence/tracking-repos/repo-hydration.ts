@@ -1,7 +1,7 @@
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { getDefaultRepoHookSettings } from '../../../shared/workspace-setup/repo-hook-settings-defaults'
-import { isFolderRepo } from '../../../shared/repository/repo-kind'
+import { getRepoKind, isFolderRepo } from '../../../shared/repository/repo-kind'
 import { sanitizeRepoIcon } from '../../../shared/repository/appearance/repo-icon'
 import { normalizeGhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import { normalizeJiraProjectReference } from '../../../shared/jira/jira-project-reference'
@@ -87,7 +87,7 @@ export function hydrateRepo(repo: Repo, gitUsernameCache: ReadonlyMap<string, st
       ? { worktreeVisibilitySourcePreferences }
       : {}),
     ...(orcadRetained ? { orcadRetained } : {}),
-    kind: isFolderRepo(repo) ? 'folder' : 'git',
+    kind: getRepoKind(repo),
     gitUsername,
     hookSettings: {
       ...getDefaultRepoHookSettings(),

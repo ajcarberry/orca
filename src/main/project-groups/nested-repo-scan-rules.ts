@@ -60,7 +60,17 @@ const SKIPPED_DIRS = new Set([
   '.parcel-cache'
 ])
 
-const VCS_METADATA_DIRS = new Set(['.git', '.svn', '.hg', '.jj', '.sl', '.repo', 'CVS'])
+const VCS_METADATA_DIRS = new Set([
+  '.git',
+  '.svn',
+  '.hg',
+  '.jj',
+  '.sl',
+  '.repo',
+  'CVS',
+  '.lore',
+  '.urc'
+])
 
 export function normalizeNestedRepoScanOptions(options: unknown): NormalizedNestedRepoScanOptions {
   const raw = options && typeof options === 'object' ? (options as NestedRepoScanOptions) : {}

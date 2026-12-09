@@ -24,6 +24,7 @@ import {
 } from './mobile-tasks-project-fields'
 import { isTaskProvider } from '../../../../src/shared/work-items/task-providers'
 import { pickerRepos } from '../../../../src/shared/project/catalog/hidden-projects'
+import { isFolderRepo } from '../../../../src/shared/repository/repo-kind'
 
 export function useMobileTasksProjectProjection(model: WorkspaceAndProjectStateModel) {
   const {
@@ -74,7 +75,7 @@ export function useMobileTasksProjectProjection(model: WorkspaceAndProjectStateM
   const hostedRepos = useMemo(() => repos.filter(isHostedTaskRepo), [repos])
   // Hidden projects stay out of the Start work picker, as desktop's composer does.
   const workspaceRepos = useMemo(
-    () => pickerRepos(repos.filter((repo) => repo.kind !== 'folder')),
+    () => pickerRepos(repos.filter((repo) => !isFolderRepo(repo))),
     [repos]
   )
   const reposById = useMemo(() => new Map(repos.map((repo) => [repo.id, repo])), [repos])

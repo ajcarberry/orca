@@ -1,4 +1,5 @@
 import { normalizeRuntimePathSeparators } from '../../file-access/cross-platform-path'
+import { isFolderRepo } from '../../repository/repo-kind'
 import {
   normalizeCustomWorktreeVisibilitySources,
   normalizeWorktreeVisibilitySourcePreferences
@@ -121,7 +122,7 @@ export function migrateExternalWorktreeVisibilityDefaults(
   }
   const migratedRepos = repos.map((repo) => {
     if (
-      repo.kind === 'folder' ||
+      isFolderRepo(repo) ||
       repo.externalWorktreeVisibility !== undefined ||
       !isLegacyRepoForExternalWorktreeVisibility(repo)
     ) {

@@ -28,6 +28,7 @@ import {
   getSshTargetIdForExecutionHost,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 
 type ScopeState = WorktreeOperationRouteState &
   Pick<ReturnType<typeof useAppStore.getState>, 'repos' | 'worktreesByRepo'>
@@ -73,7 +74,7 @@ export function gitGraphScope(
     worktree &&
     route?.executionHostId &&
     findIndexedRepoOwnerForHost(state.repos, worktree.repoId, route.executionHostId)
-  return worktree && route && repo?.kind !== 'folder'
+  return worktree && route && (!repo || !isFolderRepo(repo))
     ? {
         worktree,
         route,

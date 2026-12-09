@@ -3,6 +3,7 @@ import {
   getRepoSshConnectionId
 } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { githubAvatarIcon, githubAvatarSlug } from '../../../shared/repository/appearance/repo-icon'
 import { probeRepoUpstream } from '../../github/client/fetch/repo-slug-upstream'
 import { GhExecutableAbsenceBatch } from '../../git/command-runner/hosted-cli/gh-executable-absence-batch'
@@ -115,7 +116,7 @@ export class RuntimeRepositoryForkBackfill {
     return row &&
       row.path === snapshot.path &&
       row.kind === snapshot.kind &&
-      row.kind !== 'folder' &&
+      !isFolderRepo(row) &&
       !getRepoSshConnectionId(row) &&
       !isWslMoveRepoBlocked(row)
       ? row

@@ -3,6 +3,7 @@ import {
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import {
   deriveGitRemoteIdentity,
   type GitRemoteIdentity
@@ -94,7 +95,7 @@ export async function detectGitRemoteIdentity(
 export async function readCurrentGitRemoteIdentity(
   repo: Pick<Repo, 'path' | 'kind' | 'gitRemoteIdentity'>
 ): Promise<Pick<Repo, 'gitRemoteIdentity'>> {
-  if (repo.kind === 'folder') {
+  if (isFolderRepo(repo)) {
     return { gitRemoteIdentity: null }
   }
   // Both setup paths register files in this process.

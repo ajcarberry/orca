@@ -1,17 +1,41 @@
-import type { Repo } from './repo-types'
+import type { RepoKind } from './repo-types'
 
-export function getRepoKind(repo: Pick<Repo, 'kind'>): 'git' | 'folder' {
-  return repo.kind === 'folder' ? 'folder' : 'git'
+/** Any record carrying a project kind; rows that cross a wire hold it as a plain string. */
+type RepoKindSource = { kind?: string | null }
+
+/** A record saved before kinds existed has none and is git; any other value Orca does not know is never git. */
+export function getRepoKind(repo: RepoKindSource): RepoKind {
+  if (repo.kind === undefined || repo.kind === null || repo.kind === 'git') {
+    return 'git'
+  }
+  return repo.kind === 'lore' ? 'lore' : 'folder'
 }
 
-export function isFolderRepo(repo: Pick<Repo, 'kind'>): boolean {
-  return getRepoKind(repo) === 'folder'
+/** Git repos get a workspace per git worktree; folder and Lore projects use the folder itself. */
+export function getRepoWorkspaceLayout(repo: RepoKindSource): 'git' | 'folder' {
+  return getRepoKind(repo) === 'git' ? 'git' : 'folder'
 }
 
-export function isGitRepoKind(repo: Pick<Repo, 'kind'>): boolean {
+/** True for every project with the folder workspace layout, Lore projects included. */
+export function isFolderRepo(repo: RepoKindSource): boolean {
+  return getRepoWorkspaceLayout(repo) === 'folder'
+}
+
+export function isGitRepoKind(repo: RepoKindSource): boolean {
   return getRepoKind(repo) === 'git'
 }
 
-export function getRepoKindLabel(repo: Pick<Repo, 'kind'>): string {
-  return isFolderRepo(repo) ? 'Folder' : 'Git'
+export function isLoreRepo(repo: RepoKindSource): boolean {
+  return getRepoKind(repo) === 'lore'
+}
+
+/** Whether the Source Control panel can show changes for the project: git, or Lore while Lore support is on. */
+export function hasWorkingTreeSourceControl(repo: RepoKindSource, loreEnabled: boolean): boolean {
+  return isGitRepoKind(repo) || (isLoreRepo(repo) && loreEnabled)
+}
+
+const REPO_KIND_LABELS: Record<RepoKind, string> = { git: 'Git', folder: 'Folder', lore: 'Lore' }
+
+export function getRepoKindLabel(repo: RepoKindSource): string {
+  return REPO_KIND_LABELS[getRepoKind(repo)]
 }

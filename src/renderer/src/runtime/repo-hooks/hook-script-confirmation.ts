@@ -12,6 +12,7 @@ import {
 import { MODAL_DISMISSED_KEY } from '@/store/slices/ui/modal-slot-dismissal'
 import { hashOrcaHookScript } from './orca-hook-trust'
 import { findHookRepo } from './hook-owner-resolution'
+import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 
 export const HOOK_SKIPPED_WARNING_TOAST_MS = 15_000
 
@@ -63,7 +64,7 @@ function sharedArchiveFolder(
     return null
   }
   const owner = findHookRepo(state, repoId, hostId)
-  return owner?.kind === 'folder' ? owner.path : null
+  return owner && isFolderRepo(owner) ? owner.path : null
 }
 
 export function isDesktopHookRepoTrusted(

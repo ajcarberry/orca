@@ -1,6 +1,7 @@
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 import type { Project, ProjectHostSetup } from '../../project/project-types'
 import type { Repo } from '../../repository/repo-types'
+import { isFolderRepo } from '../../repository/repo-kind'
 import { parseWslUncPath } from '../../file-access/wsl-paths'
 import {
   isWindowsAbsolutePathLike,
@@ -74,7 +75,7 @@ const projectGroupingIndexCache = new WeakMap<ProjectSectionModel, ProjectGroupi
 
 // Why: provisioned and folder setups are not independent Git checkouts.
 function isDistinctUserCheckout(setup: ProjectSectionSetup): boolean {
-  return setup.setupMethod !== 'provisioned' && setup.kind !== 'folder'
+  return setup.setupMethod !== 'provisioned' && !isFolderRepo(setup)
 }
 
 // Why: execution target and filesystem namespace independently identify a surface.
@@ -161,7 +162,7 @@ export function isCheckoutScopedProjectSetup(
   projectIndex: ProjectGroupingIndex
 ): boolean {
   // Folder projects are already one group per checkout.
-  if (setup.kind === 'folder' || isHostLocalProjectId(setup.projectId)) {
+  if (isFolderRepo(setup) || isHostLocalProjectId(setup.projectId)) {
     return false
   }
   const mode = resolveProjectGroupingMode(setup, projectIndex.groupingSettings)

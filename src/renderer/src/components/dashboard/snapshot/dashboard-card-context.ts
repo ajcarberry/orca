@@ -14,6 +14,7 @@ import {
 } from '../../right-sidebar/hosted-review/folder-checks/parent-pr-checks-github-pr-cache'
 import { canUseParentPrChecksHostedReviewCacheEntry } from '../../right-sidebar/hosted-review/folder-checks/parent-pr-checks-hosted-review-cache'
 import type { Translate } from '@/i18n/use-translate'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 
 export type DashboardCardContextState = Partial<
   Pick<AppState, 'hostedReviewCache' | 'prCache' | 'settings' | 'workspaceStatuses'>
@@ -41,7 +42,7 @@ function resolveReview(
   worktree: Worktree,
   t?: Translate
 ): DashboardCardReview | undefined {
-  if (!repo || !state.hostedReviewCache || !state.prCache || repo.kind === 'folder') {
+  if (!repo || !state.hostedReviewCache || !state.prCache || isFolderRepo(repo)) {
     return undefined
   }
   const branch = branchName(worktree.branch)

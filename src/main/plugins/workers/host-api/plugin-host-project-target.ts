@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { PluginHostCallError } from './plugin-host-call-scope'
 import type { PluginRuntimeRpc } from './plugin-host-runtime-call'
+import { getRepoWorkspaceLayout } from '../../../../shared/repository/repo-kind'
 
 const repoListAnswer = lazyZodSchema(() =>
   z.object({
@@ -56,7 +57,7 @@ export async function resolvePluginProject(
   }
   return {
     id: repo.id,
-    kind: repo.kind === 'folder' ? 'folder' : 'git',
+    kind: getRepoWorkspaceLayout(repo),
     hostId: wantedHost ?? null,
     ownerHostId: getRepoExecutionHostId(repo)
   }

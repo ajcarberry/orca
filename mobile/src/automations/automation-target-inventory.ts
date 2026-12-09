@@ -39,6 +39,7 @@ import {
   type AutomationSetup,
   type AutomationWorkspace
 } from './automation-reply-schema'
+import { isFolderRepo } from '../../../src/shared/repository/repo-kind'
 
 export const automationRepoSchema = z.object({
   id: z.string(),
@@ -89,7 +90,10 @@ export async function loadAutomationTargets(client: RpcClient, limit = 200) {
               label:
                 projectRows.find((project) => project.id === setup.projectId)?.displayName ??
                 setup.displayName,
-              kind: setup.kind ?? repo.kind,
+              // The automation views only tell folder-layout projects from git ones.
+              kind: isFolderRepo({ kind: setup.kind ?? repo.kind })
+                ? 'folder'
+                : (setup.kind ?? repo.kind),
               folderUpgradeGitRootPath: repo.folderUpgradeGitRootPath
             }
           ]
@@ -180,7 +184,7 @@ export async function loadAutomationAgents(
       getRepoMainWorktreeId({
         id: setup.repoId,
         path: setup.path,
-        kind: setup.kind === 'folder' ? 'folder' : undefined,
+        kind: isFolderRepo(setup) ? 'folder' : undefined,
         folderUpgradeGitRootPath: setup.folderUpgradeGitRootPath
       })
     const params = capabilities.includes(PREFLIGHT_HOST_QUALIFIED_RUNTIME_CAPABILITY)

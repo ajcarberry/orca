@@ -13,7 +13,7 @@ import {
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { findRepoForHost } from '../../../repos/repo-host-identity'
-import { getRepoKind } from '../../../../../../shared/repository/repo-kind'
+import { getRepoWorkspaceLayout } from '../../../../../../shared/repository/repo-kind'
 import { getCurrentDirectSshAuthority } from './direct-ssh-authority'
 import { listDetectedWorktreesForRepoCoalesced } from './detected-worktree-refresh'
 import {
@@ -101,7 +101,7 @@ export function createFetchWorktrees(
         }
         return false
       }
-      const repoKind = repoOwner ? getRepoKind(repoOwner) : undefined
+      const repoKind = repoOwner ? getRepoWorkspaceLayout(repoOwner) : undefined
       const refresh = await listDetectedWorktreesForRepoCoalesced(repoId, {
         executionHostId: hostId,
         repoKind,

@@ -6,7 +6,7 @@ import {
   parseExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { getCurrentDirectSshAuthority } from './direct-ssh-authority'
-import { getRepoKind } from '../../../../../../shared/repository/repo-kind'
+import { getRepoWorkspaceLayout } from '../../../../../../shared/repository/repo-kind'
 import { listDetectedWorktreesForRepoCoalesced } from './detected-worktree-refresh'
 import { getProjectHostSetupForRepoHost } from './worktree-host-ownership'
 import { getKnownWorktreeIdsForPurge } from './worktree-purge-ids'
@@ -57,7 +57,7 @@ export function createFetchAllWorktrees(
             await fetchKnownSshWorktreesForRepo(set, repo.id, parsedHost.id)
             return failed
           }
-          const repoKind = getRepoKind(repo)
+          const repoKind = getRepoWorkspaceLayout(repo)
           const refresh = await listDetectedWorktreesForRepoCoalesced(repo.id, {
             executionHostId: hostId,
             repoKind,

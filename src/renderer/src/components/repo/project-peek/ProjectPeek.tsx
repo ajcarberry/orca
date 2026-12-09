@@ -21,6 +21,7 @@ import type { RepoAppearanceUpdate } from '../../settings/repository/identity/us
 import { RepoMarkTile, useRepoAutoMarkColor, useRepoMarkAppearance } from '../RepoMark'
 import { ProjectAppearanceEditor } from './ProjectAppearanceEditor'
 import { getProjectRemoteDisplay, type ProjectRemoteDisplay } from './project-remote-display'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 
 const REMOTE_ICONS = { github: Github, gitlab: Gitlab, other: Globe } as const
 
@@ -105,7 +106,7 @@ function RemoteLines({
         </ExternalLinkLine>
       ) : (
         <span className="text-muted-foreground">
-          {repo.kind === 'folder'
+          {isFolderRepo(repo)
             ? t('auto.components.repo.ProjectPeek.folderProject', 'Folder · not a git repo')
             : t('auto.components.repo.ProjectPeek.noRemote', 'Local git repo · no remote')}
         </span>

@@ -1,4 +1,5 @@
 import type { Store } from '../../persistence/loading-store/store'
+import { getRepoKind } from '../../../shared/repository/repo-kind'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
 import { awaitWindowsHostGitEnvironmentReady } from '../../git/command-runner/host-routing/windows-host-git-environment'
@@ -15,6 +16,8 @@ import { prepareLocalWorktreeRootForRepo } from '../../workspaces/creation/workt
 import { describeWslUncAccessDenied } from '../../wsl/filesystem/wsl-unc-access-denied'
 import { createLocalProjectRecord } from '../../workspaces/catalog/local-project-record'
 import { reopenProjectAsFolder } from '../../workspaces/catalog/reopen-project-as-folder'
+import { runWorktreeChangeInvalidators } from '../worktrees/listing/worktree-change-invalidators'
+import { resolveLocalRegistrationKind } from './local-registration-kind'
 
 export async function addLocalRepoFromPath(
   store: Store,
@@ -23,7 +26,15 @@ export async function addLocalRepoFromPath(
   displayName?: string,
   options?: { preserveExistingKind?: boolean }
 ): Promise<{ repo: Repo; alreadyExisted: boolean } | { error: string }> {
-  const repoKind = kind === 'folder' ? 'folder' : 'git'
+  const registration = await resolveLocalRegistrationKind(
+    path,
+    kind,
+    store.getSettings().experimentalLoreVcs === true
+  )
+  if ('error' in registration) {
+    return { error: registration.error }
+  }
+  const repoKind = registration.kind
   if (repoKind === 'git') {
     await awaitWindowsHostGitEnvironmentReady({ cwd: path })
   }
@@ -43,7 +54,11 @@ export async function addLocalRepoFromPath(
   const isLocalCandidate = (repo: Repo): boolean =>
     reopen ? getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID : !repo.connectionId
   const reuse = async (repo: Repo) => ({
-    repo: reopen ? await reopenProjectAsFolder(store, repo) : repo,
+    repo: reopen
+      ? await reopenProjectAsFolder(store, repo)
+      : repoKind === 'lore' && !options?.preserveExistingKind
+        ? openFolderProjectAsLore(store, repo)
+        : repo,
     alreadyExisted: true
   })
   const existing = store
@@ -109,4 +124,17 @@ export async function addLocalRepoFromPath(
   store.addRepo(repo)
   await prepareLocalWorktreeRootForRepo(store, repo)
   return { repo, alreadyExisted: false }
+}
+
+/** A Lore repository added before Lore support was on was saved as a plain folder. */
+function openFolderProjectAsLore(store: Pick<Store, 'updateRepo'>, repo: Repo): Repo {
+  if (getRepoKind(repo) !== 'folder') {
+    return repo
+  }
+  const updated = store.updateRepo(repo, { kind: 'lore' })
+  if (!updated) {
+    return repo
+  }
+  runWorktreeChangeInvalidators(repo.id)
+  return updated
 }

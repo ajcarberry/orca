@@ -12,6 +12,7 @@ import { getRepoExecutionHostId } from '../../../../shared/execution-host/execut
 import { isRepoHidden } from '../../../../shared/project/catalog/hidden-projects'
 import type { PluginRuntimeRpc } from './plugin-host-runtime-call'
 import type { PluginHostServices } from './plugin-host-method-bindings'
+import { getRepoWorkspaceLayout, isFolderRepo } from '../../../../shared/repository/repo-kind'
 
 type WorkspaceList = PluginHostResult<'workspace.list'>
 type WorkspaceStatus = NonNullable<WorkspaceList['workspaces'][number]['status']>
@@ -200,7 +201,7 @@ export async function listPluginWorkspaces(
   }
   const worktreeRows = worktrees.slice(0, PLUGIN_WORKSPACE_LIST_LIMIT).map((worktree) => {
     const repo = reposById.get(worktree.repoId)
-    const folder = repo?.kind === 'folder'
+    const folder = repo ? isFolderRepo(repo) : false
     return withStatus({
       id: pluginWorkspaceId({ id: worktree.id, identityKey: worktree.identity?.key }),
       kind: folder ? ('folder' as const) : ('worktree' as const),
@@ -249,7 +250,7 @@ export async function listPluginProjects(
   const candidates = repos.slice(0, PLUGIN_PROJECT_LIST_LIMIT).map((repo) => ({
     id: repo.id,
     name: (repo.displayName ?? '').slice(0, LABEL_MAX),
-    kind: repo.kind === 'folder' ? ('folder' as const) : ('git' as const),
+    kind: getRepoWorkspaceLayout(repo),
     hostId: projectHostId(repo),
     path: repo.path,
     hidden: isRepoHidden(repo)

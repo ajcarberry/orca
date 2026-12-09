@@ -24,6 +24,7 @@ import { setupHooksCreateSource } from '../../../../../shared/worktree/setup-hoo
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 
 type ForkAgentSessionFromPaneArgs = {
   pane: ManagedPane
@@ -62,7 +63,7 @@ function getUsableForkBase(
     worktree?.isArchived ||
     worktree?.isBare ||
     !repo ||
-    repo.kind === 'folder'
+    isFolderRepo(repo)
   ) {
     return null
   }

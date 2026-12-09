@@ -18,7 +18,7 @@ const SETUP_METHOD_ARMS = hostUnionArms<ProjectHostSetupMethod>({
   cloned: true,
   provisioned: true
 })
-const REPO_KIND_ARMS = hostUnionArms<RepoKind>({ git: true, folder: true })
+const REPO_KIND_ARMS = hostUnionArms<RepoKind>({ git: true, folder: true, lore: true })
 const PROJECT_ORDER_BY_ARMS = hostUnionArms<ProjectOrderBy>({ manual: true, recent: true })
 
 const repoSchema = lazyZodSchema(() =>

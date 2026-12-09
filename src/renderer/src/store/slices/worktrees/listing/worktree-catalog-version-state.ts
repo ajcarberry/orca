@@ -7,7 +7,7 @@ import {
 } from '../../../../../../shared/worktree/catalog/catalog-version'
 import type { AppState } from '../../../types'
 import type { RepoKind } from '../../../../../../shared/repository/repo-types'
-import { getRepoKind } from '../../../../../../shared/repository/repo-kind'
+import { getRepoWorkspaceLayout } from '../../../../../../shared/repository/repo-kind'
 import { findIndexedRepoOwnerForHost } from '@/lib/workspace/ownership/repo-owner-index'
 
 /** Keep newest applied version per repo/host; delayed pre-create/remove listings must not undo replies, regardless of arrival order. */
@@ -30,7 +30,11 @@ export function isStaleWorktreeCatalogPublication(
   if (repoKind !== undefined && state.repos) {
     const current = findIndexedRepoOwnerForHost(state.repos, repoId, hostId)
     // A folder reply needs its owner row to scope cleanup to the folder's path.
-    if (current ? getRepoKind(current) !== repoKind : !ownerMayBeMissing || repoKind === 'folder') {
+    if (
+      current
+        ? getRepoWorkspaceLayout(current) !== repoKind
+        : !ownerMayBeMissing || repoKind === 'folder'
+    ) {
       return true
     }
   }

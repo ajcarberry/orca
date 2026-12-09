@@ -6,7 +6,7 @@ import {
   getRepoRoutingConnectionId,
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../shared/execution-host/execution-host'
-import { isFolderRepo } from '../../../../shared/repository/repo-kind'
+import { isFolderRepo, isLoreRepo } from '../../../../shared/repository/repo-kind'
 import { isWslBackedPath } from '../../../wsl/filesystem/wsl-mapped-drive-last-known'
 import { setFolderRepoGitUpgradeWakeListener } from './folder-repo-git-upgrade-wake'
 import type * as FolderRepoGitUpgradeModule from './folder-repo-git-upgrade'
@@ -23,6 +23,8 @@ let probeTimer: ReturnType<typeof setTimeout> | null = null
 export function isFolderRepoGitUpgradeCandidate(repo: Repo): boolean {
   return (
     isFolderRepo(repo) &&
+    // A Lore project stays a Lore project if a git checkout appears in it.
+    !isLoreRepo(repo) &&
     !getRepoRoutingConnectionId(repo) &&
     getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID &&
     !isWslBackedPath(repo.path)

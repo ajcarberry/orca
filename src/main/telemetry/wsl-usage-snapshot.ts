@@ -5,6 +5,7 @@ import type {
   WslHostsPolicyState
 } from '../../shared/remote-runtime/wsl-hosts/wsl-hosts-policy'
 import type { Repo } from '../../shared/repository/repo-types'
+import { getRepoWorkspaceLayout } from '../../shared/repository/repo-kind'
 import type { ProjectExecutionRuntimeResolution } from '../../shared/execution-host/project-execution-runtime'
 import {
   isDrvfsLinuxPath,
@@ -88,7 +89,7 @@ export function classifyLocalWslProject(
   repo: Pick<Repo, 'id' | 'path' | 'kind' | 'orcadRetained'>,
   resolution: ProjectExecutionRuntimeResolution | undefined
 ): WslUsageProject | null {
-  const kind = repo.kind === 'folder' ? 'folder' : 'git'
+  const kind = getRepoWorkspaceLayout(repo)
   const unc = parseWslUncPath(repo.path)
   if (unc) {
     // A `\\wsl$\<d>\mnt\c` path is a Windows drive the mover refuses, so it is no bridge project.
@@ -111,7 +112,7 @@ export function classifyWslHostProject(
 ): WslUsageProject {
   return {
     location: isDrvfsLinuxPath(repo.path) ? 'windows_drive' : 'distro_fs',
-    kind: repo.kind === 'folder' ? 'folder' : 'git',
+    kind: getRepoWorkspaceLayout(repo),
     distro
   }
 }

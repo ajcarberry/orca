@@ -5,6 +5,7 @@
  * opens (wsl-drive-unc-conversion-startup.ts); the woken panes reattach to their renamed sessions.
  */
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { getRepoMainWorktreeId } from '../../../shared/worktree/id'
 import type {
   WslDriveUncConversionBlocker,
@@ -181,7 +182,7 @@ async function windowsGitBlockers(
   distro: string
 ): Promise<WslDriveUncConversionBlocker[]> {
   const gitRepos = repos.flatMap((repo) => {
-    const path = repo.kind === 'folder' ? null : wslUncDrivePathToWindows(repo.path, distro)
+    const path = isFolderRepo(repo) ? null : wslUncDrivePathToWindows(repo.path, distro)
     return path ? [{ repoId: repo.id, path }] : []
   })
   if (gitRepos.length === 0) {

@@ -10,6 +10,8 @@ import {
 export const HIDDEN_DIR_BLOCKLIST: ReadonlySet<string> = new Set([
   '.git',
   '.jj',
+  '.lore',
+  '.urc',
   '.next',
   '.nuxt',
   '.cache',
