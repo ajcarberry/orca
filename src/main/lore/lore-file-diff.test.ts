@@ -1,6 +1,9 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readLoreFileDiff } from './lore-file-diff'
 import {
+  createLoreTestOutsideFolder,
   createLoreTestRepository,
   removeLoreTestRepositories
 } from './lore-repository.test-fixture'
@@ -65,6 +68,7 @@ describe('readLoreFileDiff', () => {
       modifiedContent: 'moved\nand edited\n'
     })
   })
+
   it('reports a file too large to diff without reading it', async () => {
     const repository = await createLoreTestRepository()
     repository.write('big.txt', 'x\n')
@@ -72,5 +76,49 @@ describe('readLoreFileDiff', () => {
     repository.write('big.txt', 'x'.repeat(11 * 1024 * 1024))
 
     expect(await readLoreFileDiff(repository.path, 'big.txt')).toEqual({ kind: 'too-large' })
+  })
+
+  it('reports a large original as too large, whether the file was shrunk or deleted', async () => {
+    const repository = await createLoreTestRepository()
+    repository.write('shrunk.txt', 'x'.repeat(11 * 1024 * 1024))
+    repository.write('gone.txt', 'x'.repeat(11 * 1024 * 1024))
+    await repository.commitAll('first')
+    repository.write('shrunk.txt', 'x\n')
+    repository.remove('gone.txt')
+
+    expect(await readLoreFileDiff(repository.path, 'shrunk.txt')).toEqual({ kind: 'too-large' })
+    expect(await readLoreFileDiff(repository.path, 'gone.txt')).toEqual({ kind: 'too-large' })
+  })
+
+  it('reports an added or a deleted binary file as binary', async () => {
+    const repository = await createLoreTestRepository()
+    repository.write('gone.bin', new Uint8Array([0, 1, 2, 255]))
+    await repository.commitAll('first')
+    repository.remove('gone.bin')
+    repository.write('new.bin', new Uint8Array([0, 1, 2, 255]))
+
+    expect(await readLoreFileDiff(repository.path, 'gone.bin')).toEqual({ kind: 'binary' })
+    expect(await readLoreFileDiff(repository.path, 'new.bin')).toEqual({ kind: 'binary' })
+  })
+
+  it('refuses a symbolic link, and a path behind one, without reading what it points at', async () => {
+    const outside = createLoreTestOutsideFolder()
+    writeFileSync(join(outside, 'secret.txt'), 'SENTINEL\n')
+    const repository = await createLoreTestRepository()
+    repository.write('a.txt', 'one\n')
+    await repository.commitAll('first')
+    repository.remove('a.txt')
+    repository.link('a.txt', join(outside, 'secret.txt'))
+    repository.link('linked', outside)
+
+    await expect(readLoreFileDiff(repository.path, 'a.txt')).rejects.toThrow(
+      'Access denied: a.txt is a symbolic link'
+    )
+    await expect(readLoreFileDiff(repository.path, 'linked/secret.txt')).rejects.toThrow(
+      'Access denied: linked is a symbolic link'
+    )
+    await expect(readLoreFileDiff(repository.path, 'b.txt', 'linked/secret.txt')).rejects.toThrow(
+      'Access denied: linked is a symbolic link'
+    )
   })
 })

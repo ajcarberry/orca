@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  createLoreTestOutsideFolder,
   createLoreTestRepository,
   removeLoreTestRepositories,
   type LoreTestRepository
@@ -98,5 +99,52 @@ describe('Lore staging', () => {
     )
 
     expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('a\nedited\n')
+  })
+
+  it('refuses to stage, unstage or discard through a symbolic link, and leaves its target alone', async () => {
+    const outside = createLoreTestOutsideFolder()
+    writeFileSync(join(outside, 'secret.txt'), 'SENTINEL\n')
+    const repository = await createLoreTestRepository()
+    repository.write('a.txt', 'a\n')
+    await repository.commitAll('first')
+    repository.remove('a.txt')
+    repository.link('a.txt', join(outside, 'secret.txt'))
+    repository.link('link.txt', join(outside, 'secret.txt'))
+    repository.link('linked', outside)
+
+    for (const act of [stageLorePaths, unstageLorePaths, discardLorePaths]) {
+      await expect(act(repository.path, ['a.txt'])).rejects.toThrow(
+        'Access denied: a.txt is a symbolic link'
+      )
+      await expect(act(repository.path, ['link.txt'])).rejects.toThrow(
+        'Access denied: link.txt is a symbolic link'
+      )
+      await expect(act(repository.path, ['linked/secret.txt'])).rejects.toThrow(
+        'Access denied: linked is a symbolic link'
+      )
+    }
+
+    expect(readFileSync(join(outside, 'secret.txt'), 'utf8')).toBe('SENTINEL\n')
+    expect(await stagedPaths(repository)).toEqual([])
+  })
+
+  it('keeps every moved file one change when one is staged and then unstaged', async () => {
+    const repository = await createLoreTestRepository()
+    repository.write('old.txt', 'moved\n')
+    repository.write('other.txt', 'other\n')
+    repository.write('untouched-old.txt', 'also moved\n')
+    await repository.commitAll('first')
+    await repository.move('old.txt', 'new.txt')
+    await repository.move('untouched-old.txt', 'untouched-new.txt')
+    repository.write('other.txt', 'other\nedited\n')
+
+    await stageLorePaths(repository.path, ['new.txt', 'other.txt'])
+    await unstageLorePaths(repository.path, ['new.txt', 'other.txt'])
+
+    expect((await readLoreStatus(repository.path)).files).toEqual([
+      { path: 'new.txt', action: 'move', fromPath: 'old.txt', staged: false },
+      { path: 'other.txt', action: 'modify', staged: false },
+      { path: 'untouched-new.txt', action: 'move', fromPath: 'untouched-old.txt', staged: false }
+    ])
   })
 })

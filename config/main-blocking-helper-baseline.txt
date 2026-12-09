@@ -553,7 +553,7 @@
 15 src/main/ipc/filesystem/access/filesystem-auth.ts
 20 src/main/ipc/filesystem/access/local-file-access-resolution.ts
 3 src/main/ipc/filesystem/filesystem.ts
-1 src/main/ipc/filesystem/lazy-git-ipc-handle-group.ts # one-shot: getLoreProcessClient resolves the Lore process entry (existsSync in forked-child-entry-path.ts) when that process starts, on the first request for a Lore project
+1 src/main/ipc/filesystem/lazy-git-ipc-handle-group.ts # one-shot: getLoreProcessClient resolves the Lore process entry (existsSync in forked-child-entry-path.ts) each time that process starts
 6 src/main/ipc/filesystem/mutations/filesystem-mutations.ts
 3 src/main/ipc/filesystem/mutations/filesystem-write-handlers.ts
 1 src/main/ipc/filesystem/reads/filesystem-chunk-read-handler.ts

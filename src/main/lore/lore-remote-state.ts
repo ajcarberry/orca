@@ -1,4 +1,4 @@
-import { runLoreCall } from './lore-sdk-call'
+import { runLoreCall, runLoreRemoteCall } from './lore-sdk-call'
 import type { LoreRemoteState } from './lore-types'
 
 /** How the current branch stands against the repository's remote. This asks the server. */
@@ -9,7 +9,7 @@ export async function readLoreRemoteState(repositoryPath: string): Promise<LoreR
   if (!config.find((event) => event.tagName === 'repositoryConfigGet')?.data.value) {
     return { state: 'none' }
   }
-  const events = await runLoreCall(repositoryPath, (lore, globals) =>
+  const events = await runLoreRemoteCall(repositoryPath, (lore, globals) =>
     lore.repositoryStatus(globals, { revisionOnly: true })
   )
   const revision = events.find((event) => event.tagName === 'repositoryStatusRevision')?.data

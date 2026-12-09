@@ -9,12 +9,13 @@ export type LoreStatusFile = {
   staged: boolean
 }
 
-export type LoreStatus = {
+export type LoreRevisionIdentity = {
   branchName: string
   revision: string
   revisionNumber: number
-  files: LoreStatusFile[]
 }
+
+export type LoreStatus = LoreRevisionIdentity & { files: LoreStatusFile[] }
 
 export type LoreRemoteState =
   | { state: 'none' }

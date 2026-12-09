@@ -1,14 +1,9 @@
-import { validateGitRelativeFilePath } from '../filesystem/local-file-io/filesystem-path-containment'
+import { resolveLorePaths } from './lore-paths'
 import { runLoreCall } from './lore-sdk-call'
 import { readLoreStatus } from './lore-status'
 
-/** Every path is checked to lie inside the repository before the first one is acted on. */
-function pathsInside(repositoryPath: string, filePaths: string[]): string[] {
-  return filePaths.map((filePath) => validateGitRelativeFilePath(repositoryPath, filePath))
-}
-
 export async function stageLorePaths(repositoryPath: string, filePaths: string[]): Promise<void> {
-  const paths = pathsInside(repositoryPath, filePaths)
+  const paths = await resolveLorePaths(repositoryPath, filePaths)
   if (paths.length === 0) {
     return
   }
@@ -34,15 +29,35 @@ export async function stageLoreScope(
 }
 
 export async function unstageLorePaths(repositoryPath: string, filePaths: string[]): Promise<void> {
-  const paths = pathsInside(repositoryPath, filePaths)
+  const paths = await resolveLorePaths(repositoryPath, filePaths)
   if (paths.length === 0) {
     return
   }
+  const status = await readLoreStatus(repositoryPath)
+  const unstagesMove = status.files.some(
+    (file) => file.action === 'move' && file.staged && paths.includes(file.path)
+  )
   await runLoreCall(repositoryPath, (lore, globals) => lore.fileUnstage(globals, { paths }))
+  if (!unstagesMove) {
+    return
+  }
+  // Lore forgets an unstaged move and loses track of the path it left. Rebuilding its tracked
+  // state finds that path again, as a delete beside an add, and drops every other unstaged move,
+  // so each one is declared again.
+  await runLoreCall(repositoryPath, (lore, globals) =>
+    lore.repositoryStatus(globals, { scan: true, reset: true })
+  )
+  for (const move of status.files) {
+    if (move.action === 'move' && (!move.staged || paths.includes(move.path))) {
+      await runLoreCall(repositoryPath, (lore, globals) =>
+        lore.fileDirtyMove(globals, { fromPath: move.fromPath, toPath: move.path })
+      )
+    }
+  }
 }
 
 export async function discardLorePaths(repositoryPath: string, filePaths: string[]): Promise<void> {
-  const paths = pathsInside(repositoryPath, filePaths)
+  const paths = await resolveLorePaths(repositoryPath, filePaths)
   if (paths.length === 0) {
     return
   }

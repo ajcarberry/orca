@@ -1,6 +1,7 @@
 import { LoreFileAction as SdkFileAction, LoreNodeType } from '@lore-vcs/sdk/types/enums'
+import type { LoreEvent } from '@lore-vcs/sdk/types/events'
 import { runLoreCall } from './lore-sdk-call'
-import type { LoreFileAction, LoreStatus, LoreStatusFile } from './lore-types'
+import type { LoreFileAction, LoreRevisionIdentity, LoreStatus, LoreStatusFile } from './lore-types'
 
 const FILE_ACTIONS: Partial<Record<SdkFileAction, LoreFileAction>> = {
   [SdkFileAction.KEEP]: 'modify',
@@ -9,15 +10,31 @@ const FILE_ACTIONS: Partial<Record<SdkFileAction, LoreFileAction>> = {
   [SdkFileAction.MOVE]: 'move'
 }
 
-/** The working copy against its current revision. Reads local state only, so it never waits on a server. */
-export async function readLoreStatus(repositoryPath: string): Promise<LoreStatus> {
+/** The revision the working copy is at, without looking at its files. */
+export async function readLoreRevision(repositoryPath: string): Promise<LoreRevisionIdentity> {
   const events = await runLoreCall(repositoryPath, (lore, globals) =>
-    lore.repositoryStatus({ ...globals, offline: true }, { scan: true, staged: true })
+    lore.repositoryStatus(globals, { revisionOnly: true })
   )
+  return revisionIdentity(events)
+}
+
+function revisionIdentity(events: LoreEvent[]): LoreRevisionIdentity {
   const revision = events.find((event) => event.tagName === 'repositoryStatusRevision')?.data
   if (!revision) {
     throw new Error('Lore reported no revision for the repository status')
   }
+  return {
+    branchName: revision.branchName,
+    revision: revision.revision,
+    revisionNumber: revision.revisionNumber
+  }
+}
+
+/** The working copy against its current revision. */
+export async function readLoreStatus(repositoryPath: string): Promise<LoreStatus> {
+  const events = await runLoreCall(repositoryPath, (lore, globals) =>
+    lore.repositoryStatus(globals, { scan: true, staged: true })
+  )
 
   const files: LoreStatusFile[] = []
   for (const event of events) {
@@ -37,10 +54,5 @@ export async function readLoreStatus(repositoryPath: string): Promise<LoreStatus
   }
   files.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
 
-  return {
-    branchName: revision.branchName,
-    revision: revision.revision,
-    revisionNumber: revision.revisionNumber,
-    files
-  }
+  return { ...revisionIdentity(events), files }
 }

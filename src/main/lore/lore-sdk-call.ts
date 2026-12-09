@@ -14,7 +14,18 @@ function loadLoreSdk(): Promise<LoreSdk> {
   return loreSdk
 }
 
+/** A call answered from local state: Lore is told to stay offline, so it never waits on a server. */
 export async function runLoreCall(
+  repositoryPath: string,
+  start: (sdk: typeof lore, globals: LoreGlobalArgs) => LoreFluentApi
+): Promise<LoreEvent[]> {
+  return runLoreRemoteCall(repositoryPath, (sdk, globals) =>
+    start(sdk, { ...globals, offline: true })
+  )
+}
+
+/** A call that may ask the repository's server, and waits for it. */
+export async function runLoreRemoteCall(
   repositoryPath: string,
   start: (sdk: typeof lore, globals: LoreGlobalArgs) => LoreFluentApi
 ): Promise<LoreEvent[]> {

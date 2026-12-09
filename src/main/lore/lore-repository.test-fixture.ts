@@ -1,5 +1,13 @@
 // @orca-isolated-worker
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir, userInfo } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -14,7 +22,7 @@ const loreHome = mkdtempSync(join(tmpdir(), 'orca-lore-home-'))
 process.env.HOME = loreHome
 process.on('exit', () => rmSync(loreHome, transientLockRemovalOptions()))
 
-const repositoryPaths: string[] = []
+const testFolders: string[] = []
 
 /** Every Lore process a test starts inherits this process's HOME, so it must be the throwaway one. */
 export function requireThrowawayLoreHome(): void {
@@ -46,6 +54,8 @@ export type LoreTestRepository = {
   path: string
   write(file: string, content: string | Uint8Array): void
   remove(file: string): void
+  /** Makes `file` a symbolic link to `target`. */
+  link(file: string, target: string): void
   /** Renames on disk and tells Lore, which otherwise sees a delete and an add. */
   move(from: string, to: string): Promise<void>
   stage(files: string[]): Promise<void>
@@ -64,7 +74,7 @@ export async function createLoreTestRepository(remote?: {
 }): Promise<LoreTestRepository> {
   const lore = await loadLore()
   const path = realpathSync(mkdtempSync(join(tmpdir(), 'orca-lore-repo-')))
-  repositoryPaths.push(path)
+  testFolders.push(path)
   const globals = { repositoryPath: path, workingDirectory: path }
   const store = { useSharedStore: LoreSharedStoreMode.DISABLED }
   if (remote?.clone) {
@@ -88,6 +98,9 @@ export async function createLoreTestRepository(remote?: {
     },
     remove(file) {
       rmSync(join(path, file))
+    },
+    link(file, target) {
+      symlinkSync(target, join(path, file))
     },
     async move(from, to) {
       renameSync(join(path, from), join(path, to))
@@ -122,8 +135,15 @@ export async function createLoreTestRepository(remote?: {
   }
 }
 
+/** A folder outside every test repository, removed with them. */
+export function createLoreTestOutsideFolder(): string {
+  const path = realpathSync(mkdtempSync(join(tmpdir(), 'orca-lore-outside-')))
+  testFolders.push(path)
+  return path
+}
+
 export async function removeLoreTestRepositories(): Promise<void> {
-  for (const path of repositoryPaths.splice(0)) {
+  for (const path of testFolders.splice(0)) {
     // Lore finishes its store writes in the background after a call returns.
     await rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
