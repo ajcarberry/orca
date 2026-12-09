@@ -45,6 +45,7 @@ const {
 } = require('./packaged-runtime-node-modules.cjs')
 const { minifyPackagedRuntimeNodeModules } = require('./minify-packaged-runtime-node-modules.cjs')
 const { copyPackagedTranscribeCpp } = require('./packaged-transcribe-cpp.cjs')
+const { copyPackagedLoreSdk } = require('./packaged-lore-sdk.cjs')
 const {
   assertNoWindowsExecutablesInRuntimeNodeModules
 } = require('./packaged-windows-only-runtime-files.cjs')
@@ -638,6 +639,12 @@ module.exports = {
     stampPackagedCliVersion(resourcesDir, context.packager.appInfo.version)
     // Before the prune, which drops the copied packages' type declarations too.
     copyPackagedTranscribeCpp(
+      readPackage,
+      resourcesDir,
+      context.electronPlatformName,
+      normalizeElectronArchitecture(context.arch)
+    )
+    copyPackagedLoreSdk(
       readPackage,
       resourcesDir,
       context.electronPlatformName,
