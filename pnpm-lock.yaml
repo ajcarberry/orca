@@ -237,6 +237,9 @@ importers:
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.330
         version: 0.3.330(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
+      '@lore-vcs/sdk':
+        specifier: 0.15.0
+        version: 0.15.0
       '@orca/process-host':
         specifier: workspace:*
         version: link:src/packages/process-host
@@ -1590,6 +1593,37 @@ packages:
     resolution: {integrity: sha512-g9KC6VKQLe88Tjgeubk3yhu0CjtqSeRq4XjWFWxUq4rsP0/wfLUBoeISvG60HoPmhYQp+U7hVd8Ms+amOMHDvA==}
     cpu: [x64]
     os: [win32]
+
+  '@lore-vcs/sdk-amd64-unknown-linux@0.15.0':
+    resolution: {integrity: sha512-c38B0ormzhD5l8RJnvzB+AUpb7FWmudaoFjyc2IwAyRzjlbVN/cAOrJNP0Y9oxBS16Yt2MZuzcuxStU/zPQ+GA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@lore-vcs/sdk-amd64-unknown-windows@0.15.0':
+    resolution: {integrity: sha512-cFaNDhlQh3TgkqYZoyUvDXLIXLiQVazkdRTtIPJG4E8uyuROYPLPn25cxGo4hLZRsCg+kL3xZpWIhnSe5fVL6A==}
+    cpu: [x64]
+    os: [win32]
+
+  '@lore-vcs/sdk-arm64-apple-darwin@0.15.0':
+    resolution: {integrity: sha512-ea2GEPFeuloHgtyn2IKtFmWwZKhKqcQQ6vpWpubE+ryC5Kxmzoa2qwnrZO50AuRt4XwewoUw5iUN991gWepm8A==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@lore-vcs/sdk-arm64-graviton-linux@0.15.0':
+    resolution: {integrity: sha512-s+LyJEXo+uzNGf8sp43vM39OrVLWOfT+py5uU3ZTJs7nwzgD1EApFVI+JEHjbcHoPzm0nJ+aaX6KMTUtos0qoQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@lore-vcs/sdk-arm64-unknown-linux@0.15.0':
+    resolution: {integrity: sha512-ulNBv9ep9fNTLXr9zS0WaJCFexdFbsd88Bib1/mtJ2jL7Rmle925VcF9tsM+RTo69eUsUaTervaEWSPhwNtylw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@lore-vcs/sdk@0.15.0':
+    resolution: {integrity: sha512-HYWPKm4FNcIRXoj6aY67Bu+sJMYkBbADlpd9NNGEIijccNPPv/wrsTJ4bJ1dLkV0Mc0jR/4Q75CXX3teBUqRBg==}
 
   '@malept/cross-spawn-promise@2.0.0':
     resolution: {integrity: sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg==}
@@ -5967,6 +6001,9 @@ packages:
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
 
+  koffi@2.16.2:
+    resolution: {integrity: sha512-owU0MRwv6xkrVqCd+33uw6BaYppkTRXbO/rVdJNI2dvZG0gzyRhYwW25eWtc5pauwK8TGh3AbkFONSezdykfSA==}
+
   koffi@3.3.6:
     resolution: {integrity: sha512-pPqCZg8o4laLvzxySGEju/T1Fd+eCJTVnJmcH6h1u98HFRoBQ9EokNuBSj3NxIQdzkEPRxPnHKjhBVkLeB+X0g==}
 
@@ -8710,6 +8747,31 @@ snapshots:
 
   '@koromix/koffi-win32-x64@3.3.6':
     optional: true
+
+  '@lore-vcs/sdk-amd64-unknown-linux@0.15.0':
+    optional: true
+
+  '@lore-vcs/sdk-amd64-unknown-windows@0.15.0':
+    optional: true
+
+  '@lore-vcs/sdk-arm64-apple-darwin@0.15.0':
+    optional: true
+
+  '@lore-vcs/sdk-arm64-graviton-linux@0.15.0':
+    optional: true
+
+  '@lore-vcs/sdk-arm64-unknown-linux@0.15.0':
+    optional: true
+
+  '@lore-vcs/sdk@0.15.0':
+    dependencies:
+      koffi: 2.16.2
+    optionalDependencies:
+      '@lore-vcs/sdk-amd64-unknown-linux': 0.15.0
+      '@lore-vcs/sdk-amd64-unknown-windows': 0.15.0
+      '@lore-vcs/sdk-arm64-apple-darwin': 0.15.0
+      '@lore-vcs/sdk-arm64-graviton-linux': 0.15.0
+      '@lore-vcs/sdk-arm64-unknown-linux': 0.15.0
 
   '@malept/cross-spawn-promise@2.0.0':
     dependencies:
@@ -12499,6 +12561,8 @@ snapshots:
     dependencies:
       '@keyv/serialize': 1.1.1
     optional: true
+
+  koffi@2.16.2: {}
 
   koffi@3.3.6:
     optionalDependencies:

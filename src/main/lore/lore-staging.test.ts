@@ -1,0 +1,102 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  createLoreTestRepository,
+  removeLoreTestRepositories,
+  type LoreTestRepository
+} from './lore-repository.test-fixture'
+import { discardLorePaths, stageLorePaths, stageLoreScope, unstageLorePaths } from './lore-staging'
+import { readLoreStatus } from './lore-status'
+
+afterEach(removeLoreTestRepositories)
+
+async function repositoryWithEdits(): Promise<LoreTestRepository> {
+  const repository = await createLoreTestRepository()
+  repository.write('a.txt', 'a\n')
+  repository.write('b.txt', 'b\n')
+  await repository.commitAll('first')
+  repository.write('a.txt', 'a\nedited\n')
+  repository.write('b.txt', 'b\nedited\n')
+  repository.write('new.txt', 'new\n')
+  return repository
+}
+
+async function stagedPaths(repository: LoreTestRepository): Promise<string[]> {
+  const status = await readLoreStatus(repository.path)
+  return status.files.filter((file) => file.staged).map((file) => file.path)
+}
+
+describe('Lore staging', () => {
+  it('stages one file and leaves the others unstaged', async () => {
+    const repository = await repositoryWithEdits()
+
+    await stageLorePaths(repository.path, ['a.txt'])
+
+    expect(await stagedPaths(repository)).toEqual(['a.txt'])
+  })
+
+  it('stages and unstages many files at once', async () => {
+    const repository = await repositoryWithEdits()
+
+    await stageLorePaths(repository.path, ['a.txt', 'b.txt', 'new.txt'])
+    expect(await stagedPaths(repository)).toEqual(['a.txt', 'b.txt', 'new.txt'])
+
+    await unstageLorePaths(repository.path, ['a.txt', 'new.txt'])
+    expect(await stagedPaths(repository)).toEqual(['b.txt'])
+  })
+
+  it('stages only tracked changes for the tracked scope and everything for the all scope', async () => {
+    const repository = await repositoryWithEdits()
+
+    await stageLoreScope(repository.path, 'tracked')
+    expect(await stagedPaths(repository)).toEqual(['a.txt', 'b.txt'])
+
+    await stageLoreScope(repository.path, 'all')
+    expect(await stagedPaths(repository)).toEqual(['a.txt', 'b.txt', 'new.txt'])
+  })
+
+  it('does nothing for an empty list', async () => {
+    const repository = await repositoryWithEdits()
+
+    await stageLorePaths(repository.path, [])
+    await discardLorePaths(repository.path, [])
+
+    expect(await stagedPaths(repository)).toEqual([])
+    expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('a\nedited\n')
+  })
+
+  it('discards the listed changes, removes a listed new file and touches nothing else', async () => {
+    const repository = await repositoryWithEdits()
+
+    await discardLorePaths(repository.path, ['a.txt', 'new.txt'])
+
+    expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('a\n')
+    expect(existsSync(join(repository.path, 'new.txt'))).toBe(false)
+    expect(readFileSync(join(repository.path, 'b.txt'), 'utf8')).toBe('b\nedited\n')
+    expect((await readLoreStatus(repository.path)).files).toEqual([
+      { path: 'b.txt', action: 'modify', staged: false }
+    ])
+  })
+
+  it('restores a deleted file, and leaves the new files of a listed folder in place', async () => {
+    const repository = await repositoryWithEdits()
+    repository.remove('a.txt')
+    repository.write('drafts/one.txt', 'draft\n')
+
+    await discardLorePaths(repository.path, ['a.txt', 'drafts'])
+
+    expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('a\n')
+    expect(readFileSync(join(repository.path, 'drafts/one.txt'), 'utf8')).toBe('draft\n')
+  })
+
+  it('refuses a path outside the repository before it changes anything', async () => {
+    const repository = await repositoryWithEdits()
+
+    await expect(discardLorePaths(repository.path, ['a.txt', '../outside.txt'])).rejects.toThrow(
+      'Access denied'
+    )
+
+    expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('a\nedited\n')
+  })
+})

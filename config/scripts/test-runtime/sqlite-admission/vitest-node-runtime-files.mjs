@@ -42,6 +42,8 @@ const NODE_RUNTIME_INCLUDE = [
   'src/**/*.live-shell.test.ts',
   'src/**/*real-pty*.test.ts',
   'src/**/*-native.test.ts',
+  // Lore's SDK loads its native library through koffi, as Electron main does.
+  'src/main/lore/**/*.test.ts',
   'src/**/*retention*.test.ts',
   'src/**/*lifetime*.test.ts',
   'src/**/*memory*.test.ts',

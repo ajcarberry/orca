@@ -30,6 +30,8 @@ const PLAIN_NODE_ENTRY_NAMES = [
   'orcad/orcad-local-serve-selection-entry',
   // ELECTRON_RUN_AS_NODE plugin worker host; it now bundles sucrase for TypeScript workers.
   'plugin-host-entry',
+  // Forked so a Lore call stuck in native code can be killed.
+  'lore-process-entry',
   ...CLI_MAIN_ENTRY_NAMES
 ] as const
 

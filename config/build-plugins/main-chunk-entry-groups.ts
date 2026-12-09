@@ -15,6 +15,7 @@ export const UNPACKED_MAIN_WORKER_ENTRY_NAMES = [
   'journal-sql-worker-entry',
   'journal-sql-reader-entry',
   'plugin-host-entry',
+  'lore-process-entry',
   'browser-extension-native-host-supervisor-entry',
   'computer-sidecar',
   'parcel-watcher-process-entry',

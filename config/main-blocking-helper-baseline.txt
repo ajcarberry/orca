@@ -685,6 +685,7 @@
 3 src/main/linear/projects/linear-project-queries.ts
 1 src/main/linear/projects/linear-project-team-queries.ts
 5 src/main/linear/teams/linear-team-queries.ts
+1 src/main/lore/lore-process.ts # one-shot: getForkedChildEntryPath resolves the entry (existsSync) each time the Lore process is started, never per request
 6 src/main/macos-permissions/macos-tcc-prompt-notice.ts
 7 src/main/managed-data-accounts/credential-capture.ts
 1 src/main/managed-data-accounts/profile-removal.ts
