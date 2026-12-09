@@ -10,7 +10,7 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
   const t = useTranslate()
   useUiLanguageRevision()
   const model = useSourceControlPanelModel()
-  const { activeRepo, activeWorktree, isFolder, worktreePath } = model
+  const { activeRepo, activeWorktree, hasSourceControl, isFolder, worktreePath } = model
   const hasMultiRepoMembers =
     isFolder &&
     Boolean(activeWorktree?.taskFolderRoot) &&
@@ -31,7 +31,7 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
       </div>
     )
   }
-  if (isFolder) {
+  if (isFolder && !hasSourceControl) {
     if (taskFolderRoute && activeWorktree.taskFolderRoot) {
       return (
         <div className="flex h-full flex-col overflow-auto scrollbar-sleek">

@@ -138,7 +138,7 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
       >
         <SourceControlHeaderToolbar
           headControl={
-            gitIdentityDisplay?.kind === 'branch' ? (
+            gitIdentityDisplay?.kind === 'branch' && !model.isFolder ? (
               <SourceControlBranchPicker model={model} />
             ) : undefined
           }

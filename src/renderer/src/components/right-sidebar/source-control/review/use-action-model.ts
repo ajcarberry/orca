@@ -42,7 +42,8 @@ export function useSourceControlActionModel({
   conflictOperation,
   effectiveBaseRef,
   rebaseMenu,
-  suppressPullAfterRebase
+  suppressPullAfterRebase,
+  localActionsOnly
 }: {
   grouped: SourceControlEntryGroups
   commitMessage: string
@@ -75,6 +76,8 @@ export function useSourceControlActionModel({
     'rebaseBehindCount' | 'rebaseBlockedByDirtyTree' | 'rebaseContinueState'
   >
   suppressPullAfterRebase: boolean
+  /** A folder-layout project that lists changes (Lore) commits locally; remote and review actions need git. */
+  localActionsOnly: boolean
 }) {
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
@@ -228,6 +231,7 @@ export function useSourceControlActionModel({
   const dropdownItems = useMemo(
     () =>
       resolveDropdownItems({
+        localActionsOnly,
         stagedCount: grouped.staged.length,
         hasUnstagedChanges,
         hasStageableChanges,
@@ -255,6 +259,7 @@ export function useSourceControlActionModel({
         primaryActionKind: primaryAction.disabled ? undefined : primaryAction.kind
       }),
     [
+      localActionsOnly,
       rebaseBehindCount,
       rebaseContinueState,
       rebaseBlockedByDirtyTree,

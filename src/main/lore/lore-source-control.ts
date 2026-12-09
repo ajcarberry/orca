@@ -1,0 +1,161 @@
+import { realpath } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../shared/execution-host/execution-host'
+import { parseGitStageWorktreeScope } from '../../shared/git/paths/git-stage-worktree-scope'
+import { isLoreRepo } from '../../shared/repository/repo-kind'
+import type { Repo } from '../../shared/repository/repo-types'
+import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
+import { toGitDiffResult, toGitStatusResult } from './lore-git-result-mapping'
+import type { LoreProcessClient } from './lore-process-client'
+
+type RepoCatalog = { getRepos(): Repo[] }
+
+type LoreSourceControl = {
+  store: RepoCatalog & { getSettings(): Pick<GlobalSettings, 'experimentalLoreVcs'> }
+  lore: (repositoryPath: string) => LoreProcessClient
+}
+
+type LoreRequest = Record<string, unknown>
+
+type LoreHandler = (
+  lore: LoreProcessClient,
+  repositoryPath: string,
+  request: LoreRequest
+) => unknown
+
+function isRequest(value: unknown): value is LoreRequest {
+  return typeof value === 'object' && value !== null
+}
+
+// The Lore process checks that each path lies inside the repository; here they only have to be text.
+function filePath(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new Error('Access denied: invalid git file path')
+  }
+  return value
+}
+
+function filePaths(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    throw new Error('Access denied: invalid git file path')
+  }
+  return value.map(filePath)
+}
+
+const LORE_HANDLERS: Partial<Record<string, LoreHandler>> = {
+  'git:status': async (lore, repositoryPath) =>
+    toGitStatusResult(await lore.call('readLoreStatus', repositoryPath)),
+  // Lore stages paths, not content, so a file diffs the same whether it is staged or not.
+  'git:diff': async (lore, repositoryPath, request) =>
+    toGitDiffResult(
+      await lore.call(
+        'readLoreFileDiff',
+        repositoryPath,
+        filePath(request.filePath),
+        request.oldPath === undefined ? undefined : filePath(request.oldPath)
+      )
+    ),
+  'git:stage': (lore, repositoryPath, request) =>
+    lore.call('stageLorePaths', repositoryPath, [filePath(request.filePath)]),
+  'git:unstage': (lore, repositoryPath, request) =>
+    lore.call('unstageLorePaths', repositoryPath, [filePath(request.filePath)]),
+  'git:discard': (lore, repositoryPath, request) =>
+    lore.call('discardLorePaths', repositoryPath, [filePath(request.filePath)]),
+  'git:bulkStage': (lore, repositoryPath, request) => {
+    const paths = filePaths(request.filePaths)
+    const scope = parseGitStageWorktreeScope(request.scope)
+    return scope
+      ? lore.call('stageLoreScope', repositoryPath, scope)
+      : lore.call('stageLorePaths', repositoryPath, paths)
+  },
+  'git:bulkUnstage': (lore, repositoryPath, request) =>
+    lore.call('unstageLorePaths', repositoryPath, filePaths(request.filePaths)),
+  'git:bulkDiscard': (lore, repositoryPath, request) =>
+    lore.call('discardLorePaths', repositoryPath, filePaths(request.filePaths)),
+  'git:commit': async (lore, repositoryPath, request) => {
+    if (typeof request.message !== 'string' || request.message.trim().length === 0) {
+      throw new Error('Commit message is required')
+    }
+    try {
+      await lore.call('commitLoreStaged', repositoryPath, request.message)
+      return { success: true }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  },
+  // Lore has no upstream ref to watch.
+  'git:setStatusUpstreamRefWatch': () => undefined
+}
+
+async function canonicalPath(path: string): Promise<string> {
+  return realpath(path).catch(() => resolve(path))
+}
+
+/**
+ * The root of the local Lore project a Source Control request is for, or null when it is for
+ * something else: another host (a request that names a connection), or any other folder, a
+ * project of its own inside the Lore project included.
+ */
+async function findLoreProject(store: RepoCatalog, request: unknown): Promise<string | null> {
+  if (!isRequest(request) || typeof request.worktreePath !== 'string' || request.connectionId) {
+    return null
+  }
+  const loreRepos = store
+    .getRepos()
+    .filter((repo) => isLoreRepo(repo) && getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID)
+  if (loreRepos.length === 0) {
+    return null
+  }
+  const requestedPath = await canonicalPath(request.worktreePath)
+  for (const repo of loreRepos) {
+    const repositoryPath = await canonicalPath(repo.path)
+    if (requestedPath === repositoryPath) {
+      return repositoryPath
+    }
+  }
+  return null
+}
+
+/** Git commands are never run for a Lore project; the runtime's git requests call this before they route. */
+export async function refuseLoreProject(store: RepoCatalog, worktreePath: string): Promise<void> {
+  if (await findLoreProject(store, { worktreePath })) {
+    throw new Error('Not supported for Lore projects')
+  }
+}
+
+/**
+ * Sends the `git:*` requests made for a Lore project to Lore. A request for a Lore project never
+ * reaches the git listener: one Lore cannot answer is refused, as is every one while Lore is off.
+ */
+export function withLoreSourceControl(
+  ipc: IpcHandleRegistrar,
+  { store, lore }: LoreSourceControl
+): IpcHandleRegistrar {
+  return {
+    handle(channel, listener) {
+      if (!channel.startsWith('git:')) {
+        ipc.handle(channel, listener)
+        return
+      }
+      ipc.handle(channel, async (event, ...args) => {
+        const [request] = args
+        const repositoryPath = await findLoreProject(store, request)
+        if (!repositoryPath || !isRequest(request)) {
+          return listener(event, ...args)
+        }
+        if (store.getSettings().experimentalLoreVcs !== true) {
+          throw new Error('Lore support is turned off in Settings')
+        }
+        const handler = LORE_HANDLERS[channel]
+        if (!handler) {
+          throw new Error('Not supported for Lore projects')
+        }
+        return handler(lore(repositoryPath), repositoryPath, request)
+      })
+    }
+  }
+}

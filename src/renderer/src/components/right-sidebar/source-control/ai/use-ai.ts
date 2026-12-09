@@ -23,6 +23,7 @@ import { useSourceControlRecoveryAi } from './use-recovery-ai'
 import { useConflictRecoveryComposer } from './use-conflict-recovery-composer'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
+import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 
 export function useSourceControlAi({
   settings,
@@ -62,7 +63,11 @@ export function useSourceControlAi({
     activeConnectionId
   )
   const sourceControlAiActionsVisible = useMemo(
-    () => (settings ? resolveSourceControlAiEnabled({ settings, repo: activeRepo }) : false),
+    () =>
+      // The AI actions read git; a folder-layout project that lists changes (Lore) has none.
+      settings && !(activeRepo && isFolderRepo(activeRepo))
+        ? resolveSourceControlAiEnabled({ settings, repo: activeRepo })
+        : false,
     [activeRepo, settings]
   )
   const resolvedCommitMessageAi = useMemo(

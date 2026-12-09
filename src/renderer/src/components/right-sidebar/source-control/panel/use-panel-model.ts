@@ -139,7 +139,8 @@ export function useSourceControlPanelModel() {
     conflictOperation,
     effectiveBaseRef,
     rebaseMenu: rebaseModel,
-    suppressPullAfterRebase
+    suppressPullAfterRebase,
+    localActionsOnly: isFolder
   })
   const handleRelinkSuppressedGitHubPR = useCallback(() => {
     if (!activeWorktree || !activeWorktreeId || suppressedGitHubPRState?.status !== 'matched') {

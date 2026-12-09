@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import type { FilesystemHandlerContext } from './filesystem-handler-context'
+import { registerLazyGitIpcHandleGroup } from './lazy-git-ipc-handle-group'
 
 const FILESYSTEM_DOWNLOAD_CHANNELS = [
   'fs:downloadFile',
@@ -41,28 +42,40 @@ export function registerLazyFilesystemSecondaryHandlers(context: FilesystemHandl
   })
 
   clearChannels(FILESYSTEM_GIT_COMMIT_GENERATION_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_COMMIT_GENERATION_CHANNELS, async (ipc) => {
-    const { registerFilesystemGitCommitGenerationHandlers } =
-      await import('./source-control/filesystem-git-commit-generation-handlers')
-    registerFilesystemGitCommitGenerationHandlers(context, ipc)
-  })
+  registerLazyGitIpcHandleGroup(
+    context.store,
+    FILESYSTEM_GIT_COMMIT_GENERATION_CHANNELS,
+    async (ipc) => {
+      const { registerFilesystemGitCommitGenerationHandlers } =
+        await import('./source-control/filesystem-git-commit-generation-handlers')
+      registerFilesystemGitCommitGenerationHandlers(context, ipc)
+    }
+  )
 
   clearChannels(FILESYSTEM_GIT_MODEL_DISCOVERY_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_MODEL_DISCOVERY_CHANNELS, async (ipc) => {
-    const { registerFilesystemGitModelDiscoveryHandlers } =
-      await import('./source-control/filesystem-git-model-discovery-handlers')
-    registerFilesystemGitModelDiscoveryHandlers(context, ipc)
-  })
+  registerLazyGitIpcHandleGroup(
+    context.store,
+    FILESYSTEM_GIT_MODEL_DISCOVERY_CHANNELS,
+    async (ipc) => {
+      const { registerFilesystemGitModelDiscoveryHandlers } =
+        await import('./source-control/filesystem-git-model-discovery-handlers')
+      registerFilesystemGitModelDiscoveryHandlers(context, ipc)
+    }
+  )
 
   clearChannels(FILESYSTEM_GIT_PR_GENERATION_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_PR_GENERATION_CHANNELS, async (ipc) => {
-    const { registerFilesystemGitPullRequestGenerationHandlers } =
-      await import('./source-control/filesystem-git-pull-request-generation-handlers')
-    registerFilesystemGitPullRequestGenerationHandlers(context, ipc)
-  })
+  registerLazyGitIpcHandleGroup(
+    context.store,
+    FILESYSTEM_GIT_PR_GENERATION_CHANNELS,
+    async (ipc) => {
+      const { registerFilesystemGitPullRequestGenerationHandlers } =
+        await import('./source-control/filesystem-git-pull-request-generation-handlers')
+      registerFilesystemGitPullRequestGenerationHandlers(context, ipc)
+    }
+  )
 
   clearChannels(FILESYSTEM_GIT_URL_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_URL_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(context.store, FILESYSTEM_GIT_URL_CHANNELS, async (ipc) => {
     const { registerFilesystemGitUrlHandlers } =
       await import('./source-control/filesystem-git-url-handlers')
     registerFilesystemGitUrlHandlers(context, ipc)

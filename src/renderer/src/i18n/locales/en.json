@@ -12609,6 +12609,12 @@
               "notifications": "notifications",
               "agents": "agents",
               "bots": "bots"
+            },
+            "loreVcs": {
+              "title": "Lore version control",
+              "description": "Adds Lore repositories as projects and shows their changes in Source Control.",
+              "lore": "lore",
+              "sourceControl": "source control"
             }
           }
         },
@@ -16133,6 +16139,9 @@
           "staleUsage": "Last known usage — the latest refresh failed: {{reason}}",
           "usageLabel": "Usage",
           "noAllowance": "Copilot reported no AI credit allowance for this account."
+        },
+        "LoreVcsExperimentalSetting": {
+          "toggleLabel": "Toggle Lore version control"
         }
       },
       "right": {

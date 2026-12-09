@@ -6,6 +6,7 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { getAppRailSearchEntry } from '../../app-rail/app-rail-search-entry'
 import { getActivityCenterSearchEntry } from '../../activity/settings/activity-center-search-entry'
 import { getEphemeralVmsSearchEntry } from '../virtual-machines/recipes/ephemeral-vms-search'
+import { getLoreVcsSearchEntry } from './lore-vcs-search-entry'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 
 /** Only a desktop's own chats read the switch: a web client's chats run on a host the switch
@@ -164,7 +165,8 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
       },
       appRail: getAppRailSearchEntry(),
       activityCenter: getActivityCenterSearchEntry(),
-      ephemeralVms: getEphemeralVmsSearchEntry()
+      ephemeralVms: getEphemeralVmsSearchEntry(),
+      loreVcs: getLoreVcsSearchEntry()
     }) satisfies Record<string, SettingsSearchEntry>
 )
 

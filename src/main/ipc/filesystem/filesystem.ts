@@ -8,6 +8,7 @@ import {
   type FilesystemHandlerContext
 } from './filesystem-handler-context'
 import { registerLazyFilesystemSecondaryHandlers } from './lazy-filesystem-secondary-handlers'
+import { registerLazyGitIpcHandleGroup } from './lazy-git-ipc-handle-group'
 
 const FILESYSTEM_READ_CHANNELS = [
   'fs:readFileChunk',
@@ -120,25 +121,25 @@ export function registerFilesystemHandlers(
     registerFilesystemReadHandlers(context, ipc)
   })
   clearChannels(FILESYSTEM_GIT_STATUS_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_STATUS_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_STATUS_CHANNELS, async (ipc) => {
     const { registerFilesystemGitStatusHandlers } =
       await import('./source-control/filesystem-git-status-handlers')
     await registerFilesystemGitStatusHandlers(context, ipc)
   })
   clearChannels(FILESYSTEM_GIT_AT_RISK_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_AT_RISK_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_AT_RISK_CHANNELS, async (ipc) => {
     const { registerFilesystemGitAtRiskLocalFilesHandlers } =
       await import('./source-control/filesystem-git-at-risk-local-files-handlers')
     registerFilesystemGitAtRiskLocalFilesHandlers(context, ipc)
   })
   clearChannels(FILESYSTEM_GIT_REBASE_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_REBASE_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_REBASE_CHANNELS, async (ipc) => {
     const { registerFilesystemGitRebaseHandlers } =
       await import('./source-control/filesystem-git-rebase-handlers')
     registerFilesystemGitRebaseHandlers(context, ipc)
   })
   clearChannels(FILESYSTEM_GIT_ABORT_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_ABORT_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_ABORT_CHANNELS, async (ipc) => {
     const { registerFilesystemGitAbortHandlers } =
       await import('./source-control/filesystem-git-abort-handlers')
     registerFilesystemGitAbortHandlers(context, ipc)
@@ -165,28 +166,28 @@ export function registerFilesystemHandlers(
   })
 
   clearChannels(FILESYSTEM_GIT_COMMIT_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_COMMIT_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_COMMIT_CHANNELS, async (ipc) => {
     const { registerFilesystemGitCommitHandlers } =
       await import('./source-control/filesystem-git-commit-handlers')
     registerFilesystemGitCommitHandlers(context, ipc)
   })
 
   clearChannels(FILESYSTEM_GIT_REMOTE_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_REMOTE_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_REMOTE_CHANNELS, async (ipc) => {
     const { registerFilesystemGitRemoteHandlers } =
       await import('./git-remote/filesystem-git-remote-handlers')
     registerFilesystemGitRemoteHandlers(context, ipc)
   })
 
   clearChannels(FILESYSTEM_GIT_DIFF_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_DIFF_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_DIFF_CHANNELS, async (ipc) => {
     const { registerFilesystemGitDiffHandlers } =
       await import('./source-control/filesystem-git-diff-handlers')
     registerFilesystemGitDiffHandlers(context, ipc)
   })
 
   clearChannels(FILESYSTEM_GIT_INDEX_CHANNELS)
-  registerLazyIpcHandleGroup(FILESYSTEM_GIT_INDEX_CHANNELS, async (ipc) => {
+  registerLazyGitIpcHandleGroup(store, FILESYSTEM_GIT_INDEX_CHANNELS, async (ipc) => {
     const { registerFilesystemGitIndexHandlers } =
       await import('./source-control/filesystem-git-index-handlers')
     registerFilesystemGitIndexHandlers(context, ipc)

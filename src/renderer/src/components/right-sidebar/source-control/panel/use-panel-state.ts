@@ -19,6 +19,7 @@ export function useSourceControlPanelState() {
     conflictOperation,
     isBranchVisible,
     isFolder,
+    hasSourceControl,
     repositoryHuge,
     settings,
     worktreePath
@@ -50,7 +51,7 @@ export function useSourceControlPanelState() {
     activeWorktreeId,
     worktreePath,
     activePushTarget: activeWorktree?.pushTarget,
-    isFolder,
+    hasSourceControl,
     repositoryHuge,
     activeConnectionId,
     activeWorktreeInstanceId

@@ -9,6 +9,8 @@ import type { GitConflictOperation } from '../../git/status/git-status-types'
 export type DropdownActionInputs = SourceControlPrimaryActionDecisionInputs & {
   conflictOperation?: GitConflictOperation
   isPullRequestOperationActive?: boolean
+  /** A folder-layout project that lists changes (Lore) commits locally; every other action needs git. */
+  localActionsOnly?: boolean
   rebaseBaseRef?: string | null
   // Commits behind rebaseBaseRef; null when the compare row measures a different ref.
   rebaseBehindCount?: number | null

@@ -36,7 +36,7 @@ export function useSourceControlStatusRefresh({
   activeWorktreeId,
   worktreePath,
   activePushTarget,
-  isFolder,
+  hasSourceControl,
   repositoryHuge,
   activeConnectionId,
   activeWorktreeInstanceId
@@ -45,7 +45,7 @@ export function useSourceControlStatusRefresh({
   activeWorktreeId: string | null
   worktreePath: string | null
   activePushTarget?: GitPushTarget
-  isFolder: boolean
+  hasSourceControl: boolean
   repositoryHuge: { limit: number } | null | undefined
   activeConnectionId: string | null
   activeWorktreeInstanceId?: string
@@ -64,7 +64,7 @@ export function useSourceControlStatusRefresh({
   )
   const refreshActiveGitStatus = useCallback(
     async (signal?: AbortSignal): Promise<void> => {
-      if (!activeWorktreeId || !worktreePath || isFolder || !activeRepoTarget) {
+      if (!activeWorktreeId || !worktreePath || !hasSourceControl || !activeRepoTarget) {
         return
       }
       // Why the captured host: a mutation callback can outlive a switch to a same-path twin.
@@ -83,7 +83,14 @@ export function useSourceControlStatusRefresh({
         request: { admissionTier: 'interactive', ...(signal ? { signal } : {}) }
       })
     },
-    [activeCopyHostId, activeRepoTarget, activeWorktreeId, activePushTarget, isFolder, worktreePath]
+    [
+      activeCopyHostId,
+      activeRepoTarget,
+      activeWorktreeId,
+      activePushTarget,
+      hasSourceControl,
+      worktreePath
+    ]
   )
   const refreshActiveGitStatusAfterMutation = useCallback(async (): Promise<void> => {
     try {
@@ -161,7 +168,7 @@ export function useSourceControlStatusRefresh({
 
   const refreshGitStatusAfterPullRequestGeneration = useCallback(
     async (context: PullRequestGenerationContext): Promise<void> => {
-      if (!context.worktreeId || isFolder) {
+      if (!context.worktreeId || !hasSourceControl) {
         return
       }
       try {
@@ -183,7 +190,7 @@ export function useSourceControlStatusRefresh({
         console.warn('[SourceControl] post-generation git status refresh failed', error)
       }
     },
-    [isFolder]
+    [hasSourceControl]
   )
 
   return {

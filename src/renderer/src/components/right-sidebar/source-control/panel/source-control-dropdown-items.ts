@@ -213,6 +213,9 @@ export function resolveDropdownItems(
 ): DropdownEntry[] {
   const ctx = deriveDropdownActionContext(inputs)
   const { commit, commitPush, commitSync } = buildCommitDropdownItems(ctx, localizedCommitCopy(t))
+  if (inputs.localActionsOnly) {
+    return [commit]
+  }
   const { push, forcePush, pull, fastForward, sync, rebase, fetch, publish } =
     buildRemoteDropdownItems(ctx, localizedRemoteCopy(t))
   const { createPR, pushCreatePR } = buildHostedReviewDropdownItems(ctx, t)

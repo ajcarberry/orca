@@ -18,7 +18,10 @@ import { getGitHubPRCacheKey } from '../../../../../../shared/github/cache/githu
 import { getHostedReviewCacheKey } from '@/store/slices/hosted-review/hosted-review-cache-identity'
 import type { GitBranchChangeEntry } from '../../../../../../shared/git/diff/git-diff-compare-types'
 import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
-import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
+import {
+  hasWorkingTreeSourceControl,
+  isFolderRepo
+} from '../../../../../../shared/repository/repo-kind'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
   selectReviewCacheData,
@@ -219,6 +222,9 @@ export function useSourceControlWorktreeContext() {
   const rightSidebarOpen = useSourceControlState((s) => s.rightSidebarOpen)
 
   const isFolder = activeRepo ? isFolderRepo(activeRepo) : false
+  const loreEnabled = useSourceControlState((s) => s.settings?.experimentalLoreVcs === true)
+  // A Lore project has the folder layout and still lists changes; everything git-only stays off through isFolder.
+  const hasSourceControl = activeRepo ? hasWorkingTreeSourceControl(activeRepo, loreEnabled) : false
   const worktreePath = activeWorktree?.path ?? null
   const activeConnectionId = activeWorktreeId
     ? scope
@@ -271,6 +277,7 @@ export function useSourceControlWorktreeContext() {
     isRemoteOperationInAnotherWorktree,
     isBranchVisible,
     isFolder,
+    hasSourceControl,
     isRemoteOperationActive,
     remoteStatus,
     repositoryHuge,

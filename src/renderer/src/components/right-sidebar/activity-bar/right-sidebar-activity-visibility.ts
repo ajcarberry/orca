@@ -3,6 +3,8 @@ import type { ActivityBarItem } from './activity-bar-buttons'
 type RightSidebarActivityVisibilityState = {
   isFolder: boolean
   isFolderWorkspace: boolean
+  /** A folder-layout project that still lists changes (a Lore project); only Source Control joins its tabs. */
+  hasFolderSourceControl?: boolean
   /** The workspace runs on an SSH host (directly or through its managed server) or a paired server. */
   hasRemoteHost: boolean
   /** The workspace is a bot's home, whose page keeps only its own panels. */
@@ -18,6 +20,7 @@ export function getVisibleRightSidebarActivityItems(
   {
     isFolder,
     isFolderWorkspace,
+    hasFolderSourceControl = false,
     hasRemoteHost,
     isBot,
     isGroupHome = false,
@@ -42,7 +45,8 @@ export function getVisibleRightSidebarActivityItems(
         ? hasChatWorkers
         : (!item.gitOnly ||
             !isFolder ||
-            (isFolderWorkspace && !isGroupHome && item.id === 'source-control')) &&
+            ((hasFolderSourceControl || (isFolderWorkspace && !isGroupHome)) &&
+              item.id === 'source-control')) &&
           (!item.folderOnly || (isFolderWorkspace && !isGroupHome)) &&
           (!item.remoteHostOnly || hasRemoteHost))
   )

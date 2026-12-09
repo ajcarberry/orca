@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/store'
 import { useRepoById } from '@/store/repos/use-repository-catalog'
-import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
+import { isFolderRepo, isLoreRepo } from '../../../../../shared/repository/repo-kind'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { physicalWorkspaceOf } from '../../../../../shared/workspace/identity/person-workspace-key'
 import { getVisibleRightSidebarActivityItems } from './right-sidebar-activity-visibility'
@@ -70,6 +70,9 @@ export function useRightSidebarActivityItems({
     (activeWorktree?.taskFolderMembers?.some((member) => member.kind === 'git') ?? false)
   const isFolder =
     isFolderWorkspace || (activeRepo ? isFolderRepo(activeRepo) && !hasMultiRepoGitMembers : false)
+  const loreEnabled = useAppStore((s) => s.settings?.experimentalLoreVcs === true)
+  const hasFolderSourceControl =
+    !isFolderWorkspace && !!activeRepo && isLoreRepo(activeRepo) && loreEnabled
   const bot = useBotForWorkspace(isFolderWorkspace ? physicalActiveWorktreeId : null)
   const isBot = bot !== null
   const group = useBotGroupForWorkspace(isFolderWorkspace ? physicalActiveWorktreeId : null)
@@ -163,6 +166,7 @@ export function useRightSidebarActivityItems({
         getVisibleRightSidebarActivityItems(activityItems, {
           isFolder,
           isFolderWorkspace,
+          hasFolderSourceControl,
           hasRemoteHost,
           isBot,
           isGroupHome,
@@ -173,6 +177,7 @@ export function useRightSidebarActivityItems({
     [
       activityItems,
       isFolder,
+      hasFolderSourceControl,
       isFolderWorkspace,
       hasRemoteHost,
       isBot,

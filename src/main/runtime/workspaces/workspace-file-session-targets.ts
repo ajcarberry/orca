@@ -7,6 +7,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
+import { refuseLoreProject } from '../../lore/lore-source-control'
 import { getLocalProjectWorktreeGitOptions } from '../../workspaces/execution-host/project-runtime-git-options'
 import { resolveWorktreeHostRouting } from './catalog/worktree-launch-host-repo'
 import { isFloatingWorkspaceSelector } from '../../../shared/workspace/identity/floating-workspace-worktree'
@@ -47,10 +48,11 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
     // A folder workspace is its own folder, as its files are (a shared agent's Home is one).
     const folderScope = await this.resolveFolderWorkspaceLaunchScope(worktreeSelector)
     if (folderScope?.folderWorkspace) {
-      return {
-        worktree: this.folderWorkspaceToResolvedWorktree(folderScope.folderWorkspace),
-        executionHostId: getConnectionExecutionHostId(folderScope.connectionId)
+      const worktree = this.folderWorkspaceToResolvedWorktree(folderScope.folderWorkspace)
+      if (!folderScope.connectionId) {
+        await refuseLoreProject(store, worktree.path)
       }
+      return { worktree, executionHostId: getConnectionExecutionHostId(folderScope.connectionId) }
     }
     const worktree = await this.resolveGitWorktreeSelector(worktreeSelector)
     const routing = resolveWorktreeHostRouting(store.getRepos(), worktree)
@@ -61,6 +63,9 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
     // Metadata only (shared-link paths, source-control AI defaults); routing is `executionHostId`.
     const repo =
       (routing.kind === 'resolved' ? routing.repo : null) ?? store.getRepo(worktree.repoId)
+    if (executionHostId === LOCAL_EXECUTION_HOST_ID) {
+      await refuseLoreProject(store, worktree.path)
+    }
     const localGitOptions =
       repo && executionHostId === LOCAL_EXECUTION_HOST_ID
         ? getLocalProjectWorktreeGitOptions(store, repo)
