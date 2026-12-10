@@ -1,4 +1,3 @@
-import { access } from 'node:fs/promises'
 import type { LoreInstanceCandidate } from './lore-instances'
 import { dropLoreProcessClient, getLoreProcessClient } from './lore-process'
 
@@ -10,35 +9,42 @@ export function createLoreWorkspaceFolder(
   return getLoreProcessClient(repositoryPath).call('createLoreInstance', repositoryPath, candidates)
 }
 
-/** Removing a workspace deletes its working copy, so one with uncommitted changes needs `force`. */
-export async function assertLoreWorkspaceCleanForRemoval(
-  workspacePath: string,
-  force: boolean | undefined
+async function assertNoUncommittedChanges(
+  repositoryPath: string,
+  workspacePath: string
 ): Promise<void> {
-  // A folder removed by hand has nothing left to lose.
-  const folderExists = await access(workspacePath).then(
-    () => true,
-    () => false
-  )
-  if (force || !folderExists) {
-    return
-  }
-  const changes = await getLoreProcessClient(workspacePath).call(
+  const changes = await getLoreProcessClient(repositoryPath).call(
     'countLoreInstanceChanges',
+    repositoryPath,
     workspacePath
   )
   if (changes > 0) {
     throw new Error(
-      `This workspace has ${changes} uncommitted ${changes === 1 ? 'change' : 'changes'}`
+      `This workspace has ${changes} uncommitted ${changes === 1 ? 'change' : 'changes'}. Commit first, or force the removal to delete its folder and everything uncommitted in it.`
     )
   }
 }
 
-/** Deletes a workspace's working copy with whatever is uncommitted in it; its branch stays. */
+/** Removing a workspace deletes its working copy, so one with uncommitted changes needs `force`. */
+export async function assertLoreWorkspaceCleanForRemoval(
+  repositoryPath: string,
+  workspacePath: string,
+  force: boolean | undefined
+): Promise<void> {
+  if (!force) {
+    await assertNoUncommittedChanges(repositoryPath, workspacePath)
+  }
+}
+
+/** Deletes a workspace's working copy; its branch stays. Without `force`, changes made since the check above still refuse. */
 export async function deleteLoreWorkspaceFolder(
   repositoryPath: string,
-  workspacePath: string
+  workspacePath: string,
+  force: boolean | undefined
 ): Promise<void> {
+  if (!force) {
+    await assertNoUncommittedChanges(repositoryPath, workspacePath)
+  }
   // The copy's own process must not hold anything open in the folder being deleted.
   dropLoreProcessClient(workspacePath)
   await getLoreProcessClient(repositoryPath).call(
@@ -46,6 +52,8 @@ export async function deleteLoreWorkspaceFolder(
     repositoryPath,
     workspacePath
   )
+  // A status read during the delete starts that process again.
+  dropLoreProcessClient(workspacePath)
 }
 
 export const LORE_BRANCH_KEPT_WARNING =

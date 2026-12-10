@@ -1,4 +1,4 @@
-import { access } from 'node:fs/promises'
+import { access, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createLoreBranch, listLoreBranches } from './lore-branches'
 import { loreErrorMessage, runLoreCall, runLoreContentCall } from './lore-sdk-call'
@@ -73,8 +73,8 @@ export async function createLoreInstance(
       if (refusal) {
         throw refusal
       }
-      // Another request took this folder between the check above and the clone.
-      if (await exists(candidate.path)) {
+      // Lore's "invalid arguments" is its refusal of the folder: another request took it just now.
+      if (loreErrorMessage(error).includes('invalid arguments')) {
         continue
       }
       throw error
@@ -101,24 +101,39 @@ export async function createLoreInstance(
   throw new Error('No free name is left for a new Lore workspace')
 }
 
-/** How many files the working copy has changed, staged or not. */
-export async function countLoreInstanceChanges(instancePath: string): Promise<number> {
+/** The path as the file system names it, or as given when nothing is there. */
+async function canonicalPath(path: string): Promise<string> {
+  return realpath(path).catch(() => path)
+}
+
+/** Whether the repository at `rootPath` lists a working copy at `instancePath` that is not itself. */
+async function isOtherInstance(rootPath: string, instancePath: string): Promise<boolean> {
+  const [root, instance] = await Promise.all([canonicalPath(rootPath), canonicalPath(instancePath)])
+  if (root === instance) {
+    return false
+  }
+  const listed = await Promise.all((await listInstancePaths(rootPath)).map(canonicalPath))
+  return listed.includes(instance)
+}
+
+/** How many files a working copy of the repository at `rootPath` has changed, staged or not; none for a path that is not one. */
+export async function countLoreInstanceChanges(
+  rootPath: string,
+  instancePath: string
+): Promise<number> {
+  if (!(await isOtherInstance(rootPath, instancePath)) || !(await exists(instancePath))) {
+    return 0
+  }
   return (await readLoreStatus(instancePath)).files.length
 }
 
 /**
- * Removes a working copy the repository at `rootPath` lists at exactly `instancePath`, with its
- * folder and whatever is uncommitted in it. A copy whose folder is already gone is only forgotten.
+ * Removes a working copy the repository at `rootPath` lists at `instancePath`, with its folder and
+ * whatever is uncommitted in it; one whose folder is already gone is only forgotten. The repository
+ * itself, and a folder it does not list, are left alone.
  */
 export async function deleteLoreInstance(rootPath: string, instancePath: string): Promise<void> {
-  if (instancePath === rootPath) {
-    throw new Error('Not a workspace of this Lore repository')
-  }
-  if (!(await listInstancePaths(rootPath)).includes(instancePath)) {
-    // A folder Lore does not list is never deleted; one that is not there needs nothing.
-    if (await exists(instancePath)) {
-      throw new Error('Not a workspace of this Lore repository')
-    }
+  if (!(await isOtherInstance(rootPath, instancePath))) {
     return
   }
   if (await exists(join(instancePath, '.lore'))) {

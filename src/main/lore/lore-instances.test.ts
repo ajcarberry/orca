@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { listLoreBranches } from './lore-branches'
@@ -35,7 +35,7 @@ describe('Lore instances', () => {
     expect(created).toEqual({ path: target, branchName: 'agent-1' })
     expect(readdirSync(target).sort()).toEqual(['.lore', 'src'])
     expect(await readLoreStatus(target)).toMatchObject({ branchName: 'agent-1', files: [] })
-    expect(await countLoreInstanceChanges(target)).toBe(0)
+    expect(await countLoreInstanceChanges(source.path, target)).toBe(0)
     expect((await readLoreStatus(source.path)).files).toEqual([
       { path: join('src', 'a.txt'), action: 'modify', staged: false },
       { path: 'staged.txt', action: 'add', staged: true },
@@ -118,7 +118,7 @@ describe('Lore instances', () => {
     writeFileSync(join(path, 'src', 'a.txt'), 'changed\n')
     writeFileSync(join(path, 'new.txt'), 'new\n')
 
-    expect(await countLoreInstanceChanges(path)).toBe(2)
+    expect(await countLoreInstanceChanges(source.path, path)).toBe(2)
   })
 
   it('deletes a working copy with its folder, and the source and its branch stay', async () => {
@@ -142,18 +142,30 @@ describe('Lore instances', () => {
     ).resolves.toEqual({ path, branchName: 'agent-again' })
   })
 
-  it('deletes nothing at a path that is not one of the repository’s other working copies', async () => {
+  it('deletes nothing, and counts nothing, at a path that is not one of the repository’s other working copies', async () => {
     const { source, folder } = await repositoryForInstances()
     const plainFolder = join(folder, 'not-an-instance')
     mkdirSync(plainFolder)
     writeFileSync(join(plainFolder, 'keep.txt'), 'keep\n')
+    source.write('uncommitted.txt', 'new\n')
+    // The repository under another spelling of its path is still the repository.
+    const rootAlias = join(folder, 'root-alias')
+    symlinkSync(source.path, rootAlias)
 
-    for (const path of [source.path, join(source.path, 'src'), plainFolder, dirname(source.path)]) {
-      await expect(deleteLoreInstance(source.path, path)).rejects.toThrow(
-        'Not a workspace of this Lore repository'
-      )
+    for (const [root, path] of [
+      [source.path, source.path],
+      [source.path, rootAlias],
+      [rootAlias, source.path],
+      [source.path, join(source.path, 'src')],
+      [source.path, plainFolder],
+      [source.path, dirname(source.path)]
+    ]) {
+      expect(await countLoreInstanceChanges(root, path)).toBe(0)
+      await deleteLoreInstance(root, path)
     }
+
     expect(existsSync(join(source.path, 'src', 'a.txt'))).toBe(true)
+    expect(existsSync(join(source.path, 'uncommitted.txt'))).toBe(true)
     expect(existsSync(join(plainFolder, 'keep.txt'))).toBe(true)
   })
 

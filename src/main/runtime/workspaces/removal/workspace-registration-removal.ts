@@ -142,7 +142,7 @@ export async function removeOrphanOrFolderWorktree({
     readWorktreeMetaForRepo(store, removalTarget.id, repo) ??
     store.getWorktreeMeta(removalTarget.id)
   if (isLoreWorkspace(repo, existingMeta)) {
-    await assertLoreWorkspaceCleanForRemoval(existingMeta.taskFolderRoot, force)
+    await assertLoreWorkspaceCleanForRemoval(repo.path, existingMeta.taskFolderRoot, force)
   } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
     await assertCompanionMembersCleanForRemoval({
       members: existingMeta.taskFolderMembers,
@@ -182,7 +182,7 @@ export async function removeOrphanOrFolderWorktree({
       folderConnectionId
     )
     if (isLoreWorkspace(repo, existingMeta)) {
-      await deleteLoreWorkspaceFolder(repo.path, existingMeta.taskFolderRoot)
+      await deleteLoreWorkspaceFolder(repo.path, existingMeta.taskFolderRoot, force)
     } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
       await cleanupCompanionMembersForWorktree({
         taskFolderRoot: existingMeta.taskFolderRoot,

@@ -198,7 +198,8 @@ export async function persistWithTaskFolderRollback<T>(
     if (materialized && !('members' in materialized)) {
       await deleteLoreWorkspaceFolder(
         materialized.loreRepositoryPath,
-        materialized.taskFolderRoot
+        materialized.taskFolderRoot,
+        true
       ).catch(() => undefined)
     } else if (materialized) {
       await cleanupCompanionMembersForWorktree({

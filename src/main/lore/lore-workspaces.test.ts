@@ -161,17 +161,53 @@ describe('Lore workspaces through the runtime', () => {
     expect(await branchNames()).toEqual(['agent', 'main'])
   })
 
-  it('keep the workspace when Lore cannot delete its working copy', async () => {
+  it('refuse a removal that was not forced when changes appear after the first check', async () => {
+    const workspace = await createWorkspace('agent')
+    const call = lore.call.bind(lore)
+    let counted = 0
+    vi.spyOn(lore, 'call').mockImplementation(async (operation, ...args) => {
+      const value = await call(operation, ...args)
+      if (operation === 'countLoreInstanceChanges' && (counted += 1) === 1) {
+        // An agent still running in the workspace writes while it is being torn down.
+        writeFileSync(join(workspace.path, 'late.txt'), 'late\n')
+      }
+      return value
+    })
+
+    await expect(runtime.removeManagedWorktree(`id:${workspace.id}`)).rejects.toThrow(
+      'This workspace has 1 uncommitted change'
+    )
+
+    expect(existsSync(join(workspace.path, 'late.txt'))).toBe(true)
+    expect(store.getWorktreeMeta(workspace.id)?.taskFolderRoot).toBe(workspace.path)
+  })
+
+  it('keep the workspace when Lore fails to delete its working copy', async () => {
+    const workspace = await createWorkspace('agent')
+    const call = lore.call.bind(lore)
+    vi.spyOn(lore, 'call').mockImplementation((operation, ...args) =>
+      operation === 'deleteLoreInstance'
+        ? Promise.reject(new Error('Lore could not delete the folder'))
+        : call(operation, ...args)
+    )
+
+    await expect(
+      runtime.removeManagedWorktree(`id:${workspace.id}`, { force: true })
+    ).rejects.toThrow('Lore could not delete the folder')
+
+    expect(store.getWorktreeMeta(workspace.id)?.taskFolderRoot).toBe(workspace.path)
+    expect(existsSync(join(workspace.path, 'a.txt'))).toBe(true)
+  })
+
+  it('forget a workspace whose folder is no longer a Lore working copy, and leave the folder', async () => {
     const workspace = await createWorkspace('agent')
     await deleteLoreInstance(repository.path, workspace.path)
     mkdirSync(workspace.path)
     writeFileSync(join(workspace.path, 'keep.txt'), 'keep\n')
 
-    await expect(
-      runtime.removeManagedWorktree(`id:${workspace.id}`, { force: true })
-    ).rejects.toThrow('Not a workspace of this Lore repository')
+    await runtime.removeManagedWorktree(`id:${workspace.id}`)
 
-    expect(store.getWorktreeMeta(workspace.id)?.taskFolderRoot).toBe(workspace.path)
+    expect(store.getWorktreeMeta(workspace.id)).toBeUndefined()
     expect(existsSync(join(workspace.path, 'keep.txt'))).toBe(true)
   })
 

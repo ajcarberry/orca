@@ -49,7 +49,7 @@ export async function removeFolderWorkspace(
   const existingMeta =
     readWorktreeMetaForRepo(store, args.worktreeId, repo) ?? store.getWorktreeMeta(args.worktreeId)
   if (isLoreWorkspace(repo, existingMeta)) {
-    await assertLoreWorkspaceCleanForRemoval(existingMeta.taskFolderRoot, args.force)
+    await assertLoreWorkspaceCleanForRemoval(repo.path, existingMeta.taskFolderRoot, args.force)
   } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
     await assertCompanionMembersCleanForRemoval({
       members: existingMeta.taskFolderMembers,
@@ -101,7 +101,7 @@ export async function removeFolderWorkspace(
       })
     })
     if (isLoreWorkspace(repo, existingMeta)) {
-      await deleteLoreWorkspaceFolder(repo.path, existingMeta.taskFolderRoot)
+      await deleteLoreWorkspaceFolder(repo.path, existingMeta.taskFolderRoot, args.force)
     } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
       await cleanupCompanionMembersForWorktree({
         taskFolderRoot: existingMeta.taskFolderRoot,
