@@ -7,7 +7,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
-import { refuseLoreProject } from '../../lore/lore-source-control'
+import { findLocalLoreProject, refuseLoreProject } from '../../lore/lore-source-control'
 import { getLocalProjectWorktreeGitOptions } from '../../workspaces/execution-host/project-runtime-git-options'
 import { resolveWorktreeHostRouting } from './catalog/worktree-launch-host-repo'
 import { isFloatingWorkspaceSelector } from '../../../shared/workspace/identity/floating-workspace-worktree'
@@ -38,21 +38,21 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
   >
 
   // Route by worktree host before repo id: same-id host twins and runtime-nested targets cannot use this client's arbitrary repo row (#11163).
-  protected async resolveRuntimeGitTarget(worktreeSelector: string): Promise<{
+  private async resolveRuntimeGitRoute(worktreeSelector: string): Promise<{
     worktree: ResolvedWorktree
     repo?: Repo
     executionHostId: ExecutionHostId
-    localGitOptions?: { wslDistro?: string }
+    folder: boolean
   }> {
     const store = this.requireStore()
     // A folder workspace is its own folder, as its files are (a shared agent's Home is one).
     const folderScope = await this.resolveFolderWorkspaceLaunchScope(worktreeSelector)
     if (folderScope?.folderWorkspace) {
-      const worktree = this.folderWorkspaceToResolvedWorktree(folderScope.folderWorkspace)
-      if (!folderScope.connectionId) {
-        await refuseLoreProject(store, worktree.path)
+      return {
+        worktree: this.folderWorkspaceToResolvedWorktree(folderScope.folderWorkspace),
+        executionHostId: getConnectionExecutionHostId(folderScope.connectionId),
+        folder: true
       }
-      return { worktree, executionHostId: getConnectionExecutionHostId(folderScope.connectionId) }
     }
     const worktree = await this.resolveGitWorktreeSelector(worktreeSelector)
     const routing = resolveWorktreeHostRouting(store.getRepos(), worktree)
@@ -63,14 +63,39 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
     // Metadata only (shared-link paths, source-control AI defaults); routing is `executionHostId`.
     const repo =
       (routing.kind === 'resolved' ? routing.repo : null) ?? store.getRepo(worktree.repoId)
-    if (executionHostId === LOCAL_EXECUTION_HOST_ID) {
+    return { worktree, repo, executionHostId, folder: false }
+  }
+
+  protected async resolveRuntimeGitTarget(worktreeSelector: string): Promise<{
+    worktree: ResolvedWorktree
+    repo?: Repo
+    executionHostId: ExecutionHostId
+    localGitOptions?: { wslDistro?: string }
+  }> {
+    const store = this.requireStore()
+    const { worktree, repo, executionHostId, folder } =
+      await this.resolveRuntimeGitRoute(worktreeSelector)
+    const local = executionHostId === LOCAL_EXECUTION_HOST_ID
+    if (local) {
       await refuseLoreProject(store, worktree.path)
     }
-    const localGitOptions =
-      repo && executionHostId === LOCAL_EXECUTION_HOST_ID
-        ? getLocalProjectWorktreeGitOptions(store, repo)
-        : {}
+    if (folder) {
+      return { worktree, executionHostId }
+    }
+    const localGitOptions = repo && local ? getLocalProjectWorktreeGitOptions(store, repo) : {}
     return { worktree, repo, executionHostId, localGitOptions }
+  }
+
+  /** The local Lore project a runtime git request is for while Lore support is on; else null, and the git route refuses a Lore project. */
+  async resolveRuntimeLoreProject(worktreeSelector: string): Promise<string | null> {
+    const store = this.requireStore()
+    if (store.getSettings().experimentalLoreVcs !== true) {
+      return null
+    }
+    const { worktree, executionHostId } = await this.resolveRuntimeGitRoute(worktreeSelector)
+    return executionHostId === LOCAL_EXECUTION_HOST_ID
+      ? findLocalLoreProject(store, worktree.path)
+      : null
   }
 
   // Resolve the worktree's filesystem host; getRepo(id) conflates host twins, runtime targets, unresolved owners and local paths (#11163).

@@ -8,7 +8,7 @@ import {
 afterEach(removeLoreTestRepositories)
 
 describe('readLoreHistory', () => {
-  it('lists revisions newest first with number, message and time', async () => {
+  it('lists revisions newest first with number, parent, message and time', async () => {
     const repository = await createLoreTestRepository()
     repository.write('a.txt', '1\n')
     const first = await repository.commitAll('first')
@@ -20,9 +20,10 @@ describe('readLoreHistory', () => {
     const history = await readLoreHistory(repository.path, 10)
 
     expect(history.map(({ timestamp: _timestamp, ...revision }) => revision)).toEqual([
-      { revision: third.revision, revisionNumber: 3, message: 'third' },
-      { revision: second.revision, revisionNumber: 2, message: 'second' },
-      { revision: first.revision, revisionNumber: 1, message: 'first' }
+      { revision: third.revision, revisionNumber: 3, parent: second.revision, message: 'third' },
+      { revision: second.revision, revisionNumber: 2, parent: first.revision, message: 'second' },
+      // The first revision's parent is the repository's empty root, which counts as none.
+      { revision: first.revision, revisionNumber: 1, parent: null, message: 'first' }
     ])
     // Epoch milliseconds: later than 2020 and not earlier than the revision before.
     const [thirdAt, secondAt, firstAt] = history.map((revision) => revision.timestamp)

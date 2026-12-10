@@ -122,13 +122,6 @@ export const GIT_METHODS = [
     handler: async (params, { runtime }) =>
       runtime.checkoutRuntimeGitBranch(params.worktree, params.branch, params.detached)
   }),
-  defineMethod({
-    name: 'git.localBranches',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: WorktreeSelector,
-    handler: async (params, { runtime }) => runtime.listRuntimeGitLocalBranches(params.worktree)
-  }),
   ...GIT_BRANCH_METHODS,
   ...GIT_DIFF_METHODS,
   defineMethod({

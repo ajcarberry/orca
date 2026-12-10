@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { toGitDiffResult, toGitStatusResult } from './lore-git-result-mapping'
 
 describe('Lore results as Source Control results', () => {
-  it('places each Lore file in the staged, unstaged or untracked area, and carries no git head or branch', () => {
+  it('places each Lore file in the staged, unstaged or untracked area, and carries the Lore branch and revision but no git head or branch', () => {
     expect(
       toGitStatusResult({
         branchName: 'main',
@@ -26,7 +26,8 @@ describe('Lore results as Source Control results', () => {
         { path: 'staged-edit.txt', status: 'modified', area: 'staged' },
         { path: 'staged-new.txt', status: 'added', area: 'staged' }
       ],
-      conflictOperation: 'unknown'
+      conflictOperation: 'unknown',
+      lore: { branchName: 'main', revisionNumber: 7 }
     })
   })
 

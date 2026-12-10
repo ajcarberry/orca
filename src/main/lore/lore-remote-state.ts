@@ -1,5 +1,5 @@
 import { runLoreCall, runLoreRemoteCall } from './lore-sdk-call'
-import type { LoreRemoteState } from './lore-types'
+import type { LoreRemoteState } from '../../shared/lore/lore-remote-state'
 
 /** How the current branch stands against the repository's remote. This asks the server. */
 export async function readLoreRemoteState(repositoryPath: string): Promise<LoreRemoteState> {

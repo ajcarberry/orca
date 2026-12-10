@@ -1,6 +1,9 @@
 import { runLoreCall } from './lore-sdk-call'
 import type { LoreRevision } from './lore-types'
 
+// Lore writes an all-zero hash where a revision has no parent.
+const NO_PARENT = /^0+$/
+
 export async function readLoreHistory(
   repositoryPath: string,
   limit: number
@@ -12,9 +15,11 @@ export async function readLoreHistory(
   // Each entry is followed by its metadata events.
   for (const event of events) {
     if (event.tagName === 'revisionHistoryEntry') {
+      const [parent] = event.data.parent
       revisions.push({
         revision: event.data.revision,
         revisionNumber: event.data.revisionNumber,
+        parent: NO_PARENT.test(parent) ? null : parent,
         message: '',
         timestamp: 0
       })

@@ -1,10 +1,19 @@
 import type { GitDiffResult } from '../../shared/git/diff/git-diff-compare-types'
+import type { GitHistoryItem, GitHistoryResult } from '../../shared/git/history/git-history-types'
 import type {
   GitFileStatus,
   GitStatusEntry,
-  GitStatusResult
+  GitStatusResult,
+  GitUpstreamStatus
 } from '../../shared/git/status/git-status-types'
-import type { LoreFileAction, LoreFileDiff, LoreStatus, LoreStatusFile } from './lore-types'
+import type { LoreRemoteState } from '../../shared/lore/lore-remote-state'
+import type {
+  LoreFileAction,
+  LoreFileDiff,
+  LoreRevision,
+  LoreStatus,
+  LoreStatusFile
+} from './lore-types'
 
 const FILE_STATUSES: Record<LoreFileAction, GitFileStatus> = {
   add: 'added',
@@ -27,11 +36,42 @@ function toGitStatusEntry(file: LoreStatusFile): GitStatusEntry {
 }
 
 /**
- * A Lore status in the shape the Source Control panel reads. It carries no head or branch: the
- * panel records those on the workspace as a git commit and a git branch.
+ * A Lore status in the shape the Source Control panel reads. Its branch and revision go in `lore`,
+ * never in head or branch: the panel records those on the workspace as a git commit and a git branch.
  */
 export function toGitStatusResult(status: LoreStatus): GitStatusResult {
-  return { entries: status.files.map(toGitStatusEntry), conflictOperation: 'unknown' }
+  return {
+    entries: status.files.map(toGitStatusEntry),
+    conflictOperation: 'unknown',
+    lore: { branchName: status.branchName, revisionNumber: status.revisionNumber }
+  }
+}
+
+/** Lore says only whether each side is ahead, so the git counts stay 0 and the state rides along. */
+export function toGitUpstreamStatus(remote: LoreRemoteState): GitUpstreamStatus {
+  return { hasUpstream: remote.state !== 'none', ahead: 0, behind: 0, loreRemoteState: remote }
+}
+
+function toGitHistoryItem(revision: LoreRevision): GitHistoryItem {
+  return {
+    id: revision.revision,
+    displayId: `r${revision.revisionNumber}`,
+    parentIds: revision.parent ? [revision.parent] : [],
+    subject: revision.message.split('\n', 1)[0],
+    message: revision.message,
+    timestamp: revision.timestamp
+  }
+}
+
+/** One page of revisions, newest first. Lore has no upstream refs, so nothing is incoming or outgoing. */
+export function toGitHistoryResult(revisions: LoreRevision[], limit: number): GitHistoryResult {
+  return {
+    items: revisions.map(toGitHistoryItem),
+    hasIncomingChanges: false,
+    hasOutgoingChanges: false,
+    hasMore: revisions.length === limit,
+    limit
+  }
 }
 
 export function toGitDiffResult(diff: LoreFileDiff): GitDiffResult {

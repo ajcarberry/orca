@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { GitHistoryResult } from '../../shared/git/history/git-history-types'
 import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
 import { addLocalRepoFromPath } from '../ipc/repos/local-repo-registration'
 import { Store } from '../persistence/loading-store/store'
@@ -53,6 +54,10 @@ beforeEach(async () => {
     'git:discard',
     'git:bulkDiscard',
     'git:commit',
+    'git:upstreamStatus',
+    'git:history',
+    'git:push',
+    'git:pull',
     'git:blame'
   ]) {
     ipc.handle(channel, () => GIT_ANSWER)
@@ -94,6 +99,77 @@ describe('Source Control requests for a Lore project', () => {
       success: false,
       error: 'Nothing is staged'
     })
+  })
+
+  it('carry the Lore branch and revision in status, never as a git head or branch', async () => {
+    const status = await call('git:status', { worktreePath: repository.path })
+
+    expect(status).toMatchObject({ lore: { branchName: 'main', revisionNumber: 1 } })
+    expect(status).not.toHaveProperty('head')
+    expect(status).not.toHaveProperty('branch')
+  })
+
+  it('report no upstream for a repository without a remote, with no counts', async () => {
+    expect(await call('git:upstreamStatus', { worktreePath: repository.path })).toEqual({
+      hasUpstream: false,
+      ahead: 0,
+      behind: 0,
+      loreRemoteState: { state: 'none' }
+    })
+  })
+
+  it('list revisions newest first as history, numbered and linked to their parents', async () => {
+    const worktreePath = repository.path
+    await call('git:bulkStage', { worktreePath, filePaths: [], scope: 'all' })
+    await call('git:commit', { worktreePath, message: 'second\n\nWith a body.' })
+
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: git:history answers a GitHistoryResult; the toEqual below checks its whole shape.
+    const history = (await call('git:history', { worktreePath, limit: 50 })) as GitHistoryResult
+    const [second, initial] = history.items
+    expect(history).toEqual({
+      items: [
+        {
+          id: second.id,
+          displayId: 'r2',
+          parentIds: [initial.id],
+          subject: 'second',
+          message: 'second\n\nWith a body.',
+          timestamp: second.timestamp
+        },
+        {
+          id: initial.id,
+          displayId: 'r1',
+          parentIds: [],
+          subject: 'first',
+          message: 'first',
+          timestamp: initial.timestamp
+        }
+      ],
+      hasIncomingChanges: false,
+      hasOutgoingChanges: false,
+      hasMore: false,
+      limit: 50
+    })
+    expect(second.id).toMatch(/^[0-9a-f]{64}$/)
+    // Epoch milliseconds, as git history reports them.
+    expect(initial.timestamp).toBeGreaterThan(1_577_836_800_000)
+    expect(second.timestamp).toBeGreaterThanOrEqual(initial.timestamp ?? Infinity)
+    // A full page may have more behind it.
+    expect(await call('git:history', { worktreePath, limit: 1 })).toMatchObject({
+      items: [{ displayId: 'r2' }],
+      hasMore: true
+    })
+  })
+
+  it('refuse push and sync for a repository without a remote', async () => {
+    const worktreePath = repository.path
+
+    await expect(call('git:push', { worktreePath })).rejects.toThrow(
+      'This Lore repository has no remote'
+    )
+    await expect(call('git:pull', { worktreePath })).rejects.toThrow(
+      'This Lore repository has no remote'
+    )
   })
 
   it('refuse a file path that leaves the repository, before anything is changed', async () => {

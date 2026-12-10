@@ -1,3 +1,5 @@
+import type { LoreRemoteState } from '../../lore/lore-remote-state'
+
 export type GitFileStatus = 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked' | 'copied'
 export type GitStagingArea = 'staged' | 'unstaged' | 'untracked'
 export type GitConflictKind =
@@ -125,6 +127,8 @@ export type GitStatusResult = {
   branchLineTotalUnavailable?: string
   // Git's error when status could not be read; empty entries then do not mean a clean tree.
   readError?: string
+  // Set only for a Lore project. Kept apart from head/branch, which are read as git identity.
+  lore?: { branchName: string; revisionNumber: number }
 }
 
 // Without hasUpstream, ahead/behind 0/0 are placeholders, not proof of sync. Explicit upstream refreshes can fail independently of worktree status.
@@ -140,6 +144,8 @@ export type GitUpstreamStatus = {
   behindCommitsArePatchEquivalent?: boolean
   // Upstream tip, read only for diverged branches by the same probe as patch equivalence.
   upstreamOid?: string
+  // Set only for a Lore project, whose ahead and behind stay 0: Lore reports no counts.
+  loreRemoteState?: LoreRemoteState
 }
 
 export type GitBranchChangeStatus = 'modified' | 'added' | 'deleted' | 'renamed' | 'copied'

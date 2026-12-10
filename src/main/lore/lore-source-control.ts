@@ -4,13 +4,23 @@ import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
 } from '../../shared/execution-host/execution-host'
+import {
+  GIT_HISTORY_DEFAULT_LIMIT,
+  GIT_HISTORY_MAX_LIMIT
+} from '../../shared/git/history/git-history-types'
 import { parseGitStageWorktreeScope } from '../../shared/git/paths/git-stage-worktree-scope'
 import { isLoreRepo } from '../../shared/repository/repo-kind'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
-import { toGitDiffResult, toGitStatusResult } from './lore-git-result-mapping'
+import {
+  toGitDiffResult,
+  toGitHistoryResult,
+  toGitStatusResult,
+  toGitUpstreamStatus
+} from './lore-git-result-mapping'
 import type { LoreProcessClient } from './lore-process-client'
+import type { LoreRemoteSyncResult } from './lore-types'
 
 type RepoCatalog = { getRepos(): Repo[] }
 
@@ -88,7 +98,31 @@ const LORE_HANDLERS: Partial<Record<string, LoreHandler>> = {
     }
   },
   // Lore has no upstream ref to watch.
-  'git:setStatusUpstreamRefWatch': () => undefined
+  'git:setStatusUpstreamRefWatch': () => undefined,
+  // Asks the server, so the panel requests it only on demand, never while polling status.
+  'git:upstreamStatus': async (lore, repositoryPath) =>
+    toGitUpstreamStatus(await lore.call('readLoreRemoteState', repositoryPath)),
+  'git:history': async (lore, repositoryPath, request) => {
+    const limit = historyLimit(request.limit)
+    return toGitHistoryResult(await lore.call('readLoreHistory', repositoryPath, limit), limit)
+  },
+  'git:push': async (lore, repositoryPath) =>
+    requireRemote(await lore.call('pushLoreBranch', repositoryPath)),
+  // Pull is Lore's sync: the checkout moves to the remote's latest revision of its branch.
+  'git:pull': async (lore, repositoryPath) =>
+    requireRemote(await lore.call('syncLoreRepository', repositoryPath))
+}
+
+function historyLimit(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+    ? Math.min(value, GIT_HISTORY_MAX_LIMIT)
+    : GIT_HISTORY_DEFAULT_LIMIT
+}
+
+function requireRemote(result: LoreRemoteSyncResult): void {
+  if (result.outcome === 'no-remote') {
+    throw new Error('This Lore repository has no remote')
+  }
 }
 
 async function canonicalPath(path: string): Promise<string> {
@@ -118,6 +152,14 @@ async function findLoreProject(store: RepoCatalog, request: unknown): Promise<st
     }
   }
   return null
+}
+
+/** The root of the local Lore project at `worktreePath`, or null. */
+export function findLocalLoreProject(
+  store: RepoCatalog,
+  worktreePath: string
+): Promise<string | null> {
+  return findLoreProject(store, { worktreePath })
 }
 
 /** Git commands are never run for a Lore project; the runtime's git requests call this before they route. */

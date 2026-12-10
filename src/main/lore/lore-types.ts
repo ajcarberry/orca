@@ -17,12 +17,6 @@ export type LoreRevisionIdentity = {
 
 export type LoreStatus = LoreRevisionIdentity & { files: LoreStatusFile[] }
 
-export type LoreRemoteState =
-  | { state: 'none' }
-  | { state: 'unreachable' }
-  | { state: 'not-signed-in' }
-  | { state: 'tracked'; localAhead: boolean; remoteAhead: boolean }
-
 export type LoreFileDiff =
   | { kind: 'text'; patch: string; originalContent: string; modifiedContent: string }
   | { kind: 'binary' }
@@ -33,6 +27,8 @@ export type LoreBranch = { name: string; current: boolean }
 export type LoreRevision = {
   revision: string
   revisionNumber: number
+  /** The direct parent's hash; null for the first revision. */
+  parent: string | null
   message: string
   /** Epoch milliseconds. */
   timestamp: number
