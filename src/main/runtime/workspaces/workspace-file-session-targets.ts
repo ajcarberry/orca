@@ -8,10 +8,25 @@ import {
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import { findLocalLoreProject, refuseLoreProject } from '../../lore/lore-source-control'
+import { isLoreRepo } from '../../../shared/repository/repo-kind'
+import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
+import type { RuntimeStore } from '../construction/runtime-store-contract'
 import { getLocalProjectWorktreeGitOptions } from '../../workspaces/execution-host/project-runtime-git-options'
 import { resolveWorktreeHostRouting } from './catalog/worktree-launch-host-repo'
 import { isFloatingWorkspaceSelector } from '../../../shared/workspace/identity/floating-workspace-worktree'
 import { RuntimeMarkdownTabOperations } from '../files/paths/runtime-markdown-tab-operations'
+// Every git request asks this first, so one that cannot be for a Lore project resolves nothing:
+// none is registered, or its id names a project that is not Lore.
+function namesLoreProject(store: RuntimeStore, selector: string): boolean {
+  if (!store.getRepos().some((repo) => isLoreRepo(repo))) {
+    return false
+  }
+  const repo = selector.startsWith('id:')
+    ? store.getRepo(getRepoIdFromWorktreeId(selector.slice('id:'.length)))
+    : undefined
+  return !repo || isLoreRepo(repo)
+}
+
 export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOperations {
   protected abstract floatingWorkspaceToResolvedWorktree(
     ...args: Parameters<
@@ -89,7 +104,10 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
   /** The local Lore project a runtime git request is for while Lore support is on; else null, and the git route refuses a Lore project. */
   async resolveRuntimeLoreProject(worktreeSelector: string): Promise<string | null> {
     const store = this.requireStore()
-    if (store.getSettings().experimentalLoreVcs !== true) {
+    if (
+      store.getSettings().experimentalLoreVcs !== true ||
+      !namesLoreProject(store, worktreeSelector)
+    ) {
       return null
     }
     const { worktree, executionHostId } = await this.resolveRuntimeGitRoute(worktreeSelector)

@@ -5,6 +5,7 @@ import { GIT_LOCAL_BASE_BRANCH_SYNC_METHODS } from './git-local-base-branch-sync
 import { GIT_COMMIT_MESSAGE_GENERATION_METHODS } from './git-commit-message-generation-methods'
 import { GIT_BRANCH_METHODS } from './git-branch-methods'
 import { GIT_DIFF_METHODS } from './git-diff-methods'
+import { withLoreRuntimeGit } from '../../../../../lore/lore-runtime-source-control'
 import {
   GitAbortOperation,
   GitBranchCompare,
@@ -28,7 +29,7 @@ import {
   WorktreeSelector
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
 
-export const GIT_METHODS = [
+const GIT_REPOSITORY_METHODS = [
   ...GIT_STATUS_METHODS,
   ...GIT_LOCAL_BASE_BRANCH_SYNC_METHODS,
   defineMethod({
@@ -291,3 +292,5 @@ export const GIT_METHODS = [
       runtime.getRuntimeGitRemoteCommitUrl(params.worktree, params.sha)
   })
 ]
+
+export const GIT_METHODS = withLoreRuntimeGit(GIT_REPOSITORY_METHODS)
