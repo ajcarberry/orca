@@ -2,14 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useHostConnectionInputs } from '../transport/connection/client-context-connection-metrics'
 import { View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import {
-  MobileLoadErrorState,
-  MobileOfflineState,
-  MobileStateView
-} from '../components/feedback/MobileStateView'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { HostUpdateNotice } from '../host-update-notice/HostUpdateNotice'
-import { connectionRetryAction } from '../transport/connection/connection-retry-action'
 import { useMobileSourceControlState } from './use-mobile-source-control-state'
 import { useMobileSourceControlRefresh } from './panel/use-mobile-source-control-refresh'
 import { useMobileSourceControlActionSheet } from './workflows/use-mobile-source-control-action-sheet'
@@ -20,6 +13,7 @@ import {
   resolveMobileSourceControlReviewInputs
 } from './workflows/mobile-source-control-primary-action'
 import { MobileSourceControlModals } from './panel/MobileSourceControlModals'
+import { MobileSourceControlStatusGate } from './panel/MobileSourceControlStatusGate'
 import { useMobileSourceControlChangesMenu } from './panel/use-mobile-source-control-changes-menu'
 import { MobileSegmentedControl } from '../components/controls/MobileSegmentedControl'
 import { MobileSourceControlHubCommitsPage } from './panel/MobileSourceControlHubCommitsPage'
@@ -95,7 +89,6 @@ export function MobileSourceControlPanel({
   const {
     client,
     connState,
-    forceReconnect,
     insets,
     router,
     setRootRef,
@@ -283,23 +276,7 @@ export function MobileSourceControlPanel({
     />
   )
 
-  // Revive parked reconnect loops; loadStatus reruns after connection.
-  const statusRetry = connectionRetryAction({
-    hostId,
-    needsReconnect: connState !== 'connected',
-    forceReconnect,
-    reload: () => void loadStatus()
-  })
-  const statusGate =
-    screenState.kind === 'loading' ? (
-      <MobileStateView loading title={t('sourceControl.panel.loading', 'Loading changes…')} />
-    ) : screenState.kind === 'unavailable' ? (
-      <HostUpdateNotice hostId={hostId} variant="screen" feature={screenState.message} />
-    ) : screenState.kind === 'error' && connState !== 'connected' ? (
-      <MobileOfflineState onReconnect={statusRetry} />
-    ) : screenState.kind === 'error' ? (
-      <MobileLoadErrorState error={screenState.message} onRetry={statusRetry} />
-    ) : null
+  const statusGate = <MobileSourceControlStatusGate hostId={hostId} state={state} />
 
   const showChanges = ready && (activeTab === 'changes' || visitedTabs.has('changes'))
   // Unmount inactive PR content to release Mermaid WebViews and avoid comment rerenders per keystroke.

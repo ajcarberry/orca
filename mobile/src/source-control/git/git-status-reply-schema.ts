@@ -65,7 +65,12 @@ export const gitStatusHostPayloadSchema = z.looseObject({
   head: salvagedOptional('head', z.string()),
   upstreamStatus: salvagedOptional('upstreamStatus', gitUpstreamStatusSchema),
   // The host's own failure reading status, sent with whatever entries it got.
-  readError: salvagedOptional('readError', z.string())
+  readError: salvagedOptional('readError', z.string()),
+  // A Lore checkout's branch and revision, in place of git's branch and head.
+  lore: salvagedOptional(
+    'lore',
+    z.looseObject({ branchName: z.string(), revisionNumber: z.number() })
+  )
 })
 
 export type MobileGitStatusEntry = z.output<typeof gitStatusEntrySchema>

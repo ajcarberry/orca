@@ -7,6 +7,9 @@ import { getWorktreeLabel } from '../worktree/row-presentation/worktree-label'
 import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 import { useDurableDraftField } from '../drafts/durable-draft-fields'
 import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
+import { useMobileLoreRemoteState } from './lore/use-mobile-lore-remote-state'
+import { mobileLoreSyncLabel } from './lore/mobile-lore-remote-label'
 import { useMobileGitRequests } from './git/use-mobile-git-requests'
 import { useMobileSourceControlLoaders } from './changes/use-mobile-source-control-loaders'
 import { useMobileSourceControlOpeners } from './panel/use-mobile-source-control-openers'
@@ -43,11 +46,13 @@ export type MobileSourceControlStateParams = {
   name: string
   onOpenHistory?: () => void
   onCreatePr?: () => void
+  /** A Lore checkout: no branch compare, and its revision and remote state beside the branch. */
+  lore?: boolean
 }
 
 export function useMobileSourceControlState(params: MobileSourceControlStateParams) {
   const t = useMobileTranslation()
-  const { hostId, worktreeId, name, onOpenHistory, onCreatePr } = params
+  const { hostId, worktreeId, name, onOpenHistory, onCreatePr, lore = false } = params
   const insets = useSafeAreaInsets()
   const { client, state: connState } = useWorkspaceClient(hostId)
   const forceReconnect = useForceReconnect()
@@ -83,10 +88,11 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
     statusIdentityKey,
     worktreeId,
     setActionError,
-    onStatusLoadSuccess: clearCommitFailureRecovery
+    onStatusLoadSuccess: clearCommitFailureRecovery,
+    branchCompare: !lore
   })
   const { screenState, branchCompareState, mountedRef, setRootRef, loadStatus, settings } = loaders
-  const commitMessageAiEnabled = useMobileSourceControlAiEnabled({
+  const aiEnabled = useMobileSourceControlAiEnabled({
     hostId,
     client,
     connState,
@@ -94,6 +100,8 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
     executionHost,
     hostEnabled: settings.sourceControlAiEnabled
   })
+  // The runtime does not write commit messages for a Lore checkout.
+  const commitMessageAiEnabled = aiEnabled && !lore
 
   const { router, openDiffForFile } = useMobileSourceControlOpeners({ hostId, worktreeId, name })
 
@@ -135,7 +143,22 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
     () => entries.some((entry) => entry.conflictStatus === 'unresolved'),
     [entries]
   )
-  const branchLabel = formatBranchLabel(status?.branch, status?.head, t)
+  const loreRemote = useMobileLoreRemoteState({
+    hostId,
+    client,
+    connState,
+    target: { exec: executionHost ?? LOCAL_EXECUTION_HOST_ID, worktree: worktreeId },
+    statusIdentityKey,
+    lore,
+    statusReadAt: loaders.statusReadAt
+  })
+  const branchLabel = status?.lore
+    ? status.lore.branchName
+    : formatBranchLabel(status?.branch, status?.head, t)
+  // Lore's revision and remote state, where git shows its ahead and behind counts.
+  const syncLabel = status?.lore
+    ? mobileLoreSyncLabel(status.lore.revisionNumber, loreRemote, t)
+    : null
   const upstream = status?.upstreamStatus
   const upstreamKnown = upstream !== undefined
 
@@ -256,6 +279,7 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
     stagedCount,
     unstagedCount,
     branchLabel,
+    syncLabel,
     upstreamKnown,
     primaryActionArgs,
     createPrAction,

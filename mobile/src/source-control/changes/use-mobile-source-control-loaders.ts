@@ -36,6 +36,8 @@ type Params = {
   worktreeId: string
   setActionError: (message: string | null) => void
   onStatusLoadSuccess?: () => void
+  /** False for a Lore checkout, which has no base to compare its branch with. */
+  branchCompare?: boolean
 }
 
 const NO_INPUT = {}
@@ -66,6 +68,8 @@ export type MobileSourceControlLoaders = {
   settings: MobileSourceControlSettings
   // Desktop's rebase target; kept apart from the compare so a failed or unsupported compare keeps it.
   rebaseBaseRef: string | null
+  // When the status shown was read; null while none has landed or a read is out.
+  statusReadAt: number | null
 }
 
 export function useMobileSourceControlLoaders(params: Params): MobileSourceControlLoaders {
@@ -76,7 +80,8 @@ export function useMobileSourceControlLoaders(params: Params): MobileSourceContr
     statusIdentityKey,
     worktreeId,
     setActionError,
-    onStatusLoadSuccess
+    onStatusLoadSuccess,
+    branchCompare = true
   } = params
   // Desktop's settings decide the compare base here and the list order and diffs upstream.
   const { settings, reload: reloadSettings } = useMobileSourceControlSettings(
@@ -157,7 +162,8 @@ export function useMobileSourceControlLoaders(params: Params): MobileSourceContr
     [statusRead, statusQuery.dataUpdatedAt, compareAgainstUpstream]
   )
   // A read in flight brings its own compare, so a revisit compares once, after its status lands.
-  const compareEnabled = compareInput !== null && !statusFetching && connState === 'connected'
+  const compareEnabled =
+    branchCompare && compareInput !== null && !statusFetching && connState === 'connected'
   const compareQuery = useHostQuery(
     changesBranchCompareQuery,
     { hostId, client },
@@ -276,6 +282,7 @@ export function useMobileSourceControlLoaders(params: Params): MobileSourceContr
     loadStatus,
     refreshing: statusQuery.isRefetching,
     settings,
-    rebaseBaseRef
+    rebaseBaseRef,
+    statusReadAt: compareInput !== null && !statusFetching ? compareInput.read : null
   }
 }

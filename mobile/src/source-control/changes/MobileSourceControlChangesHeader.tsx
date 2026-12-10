@@ -10,7 +10,7 @@ import { useThemedStyles } from '../../theme/themed-styles'
 
 type HeaderState = Pick<
   MobileSourceControlState,
-  'status' | 'branchLabel' | 'branchCompareResult' | 'busyAction' | 'openBranchPicker'
+  'status' | 'branchLabel' | 'syncLabel' | 'branchCompareResult' | 'busyAction' | 'openBranchPicker'
 >
 
 function operationLabel(operation: GitConflictOperation, t: Translate): string | null {
@@ -81,7 +81,8 @@ export function MobileSourceControlChangesHeader({
   const commits = state.branchCompareResult?.summary.commitsAhead ?? 0
   const unresolved =
     status?.entries.filter((entry) => entry.conflictStatus === 'unresolved').length ?? 0
-  const meta = syncMeta(status, operation, unresolved, t)
+  // A Lore checkout names its revision and remote state; it has no ahead or behind counts.
+  const meta = state.syncLabel ?? syncMeta(status, operation, unresolved, t)
   // Only what the branch line, the list and the bar don't already say. Abort is in ⋯.
   const note =
     !operation || unresolved > 0

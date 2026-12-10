@@ -82,21 +82,17 @@ export function BranchBaseRow({ item, update }: { item: BaseItem; update: RowAct
 }
 
 // A plain element builder, not a component, so the list's renderItem returns the pressable row itself.
+// With nothing to open (a Lore revision has no detail page) the row is listed, not pressable.
 export function renderCommitRow(
   item: CommitItem,
-  onPress: (id: string) => void,
+  onPress: ((id: string) => void) | null,
   scheme: MobileColorScheme
 ) {
   const styles = stylesSheet.resolve(scheme)
   const colors = paletteForScheme(scheme)
   const { row } = item
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-      onPress={() => onPress(row.id)}
-      accessibilityRole="button"
-      accessibilityLabel={row.subject}
-    >
+  const content = (
+    <>
       <Timeline
         lineAbove={item.lineAbove}
         lineBelow={item.lineBelow}
@@ -117,9 +113,21 @@ export function renderCommitRow(
           </Text>
         </View>
         <CommitLineStat added={row.insertions} removed={row.deletions} />
-        <ChevronRight size={16} color={colors.textMuted} strokeWidth={2.2} />
+        {onPress ? <ChevronRight size={16} color={colors.textMuted} strokeWidth={2.2} /> : null}
       </View>
+    </>
+  )
+  return onPress ? (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={() => onPress(row.id)}
+      accessibilityRole="button"
+      accessibilityLabel={row.subject}
+    >
+      {content}
     </Pressable>
+  ) : (
+    <View style={styles.row}>{content}</View>
   )
 }
 

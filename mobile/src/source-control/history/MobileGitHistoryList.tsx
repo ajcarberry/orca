@@ -57,6 +57,8 @@ export type MobileGitHistoryListProps = {
   // Set when shown as a pushed page, which draws its own back bar.
   onBack?: () => void
   onOpenCommit?: (commit: MobileGitHistoryItem) => void
+  /** A Lore checkout: its newest revisions only, with no base to range from and no older page to skip to. */
+  lore?: boolean
 }
 
 type Loaded = { pages: MobileGitHistoryPages; baseRef: string | null; nowMs: number }
@@ -80,7 +82,8 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
   onPush,
   onUpdateBranch,
   onBack,
-  onOpenCommit
+  onOpenCommit,
+  lore = false
 }: MobileGitHistoryListProps) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -120,9 +123,9 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
       try {
         // The base PRs and rebases target; without one the host lists HEAD's whole history.
         // A failed lookup is a load failure; only a repo with no base gets HEAD's whole history.
-        const baseRef = await (
-          await resolveMobileBranchBaseRefs(client, worktreeId)
-        ).readEffectiveBaseRef()
+        const baseRef = lore
+          ? null
+          : await (await resolveMobileBranchBaseRefs(client, worktreeId)).readEffectiveBaseRef()
         const result = await fetchMobileGitHistory(client, worktreeId, { baseRef, skip: 0 })
         if (generation.current === current) {
           reloadingFirstPage.current = false
@@ -150,7 +153,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
       reloadingFirstPage.current = false
       setMoreState((prev) => (prev === 'loading' ? 'idle' : prev))
     }
-  }, [client, connState, reloadNonce, refreshKey, refreshNonce, worktreeId])
+  }, [client, connState, lore, reloadNonce, refreshKey, refreshNonce, worktreeId])
 
   // Scrolling pages on its own; after a failed page only the footer's Retry asks again.
   const loadMore = useCallback(
@@ -158,6 +161,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
       if (
         !client ||
         connState !== 'connected' ||
+        lore ||
         !loaded?.pages.hasMore ||
         moreState === 'loading' ||
         (moreState === 'error' && !retry) ||
@@ -187,7 +191,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
         }
       )
     },
-    [client, connState, loaded, moreState, worktreeId]
+    [client, connState, loaded, lore, moreState, worktreeId]
   )
 
   // Fetching cannot revive a parked reconnect loop; force reconnect and let connState reload.
@@ -245,9 +249,19 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
           />
         )
       }
-      return renderCommitRow(item, openCommit, colorScheme)
+      return renderCommitRow(item, onOpenCommit ? openCommit : null, colorScheme)
     },
-    [baseRef, busy, busyAction, colorScheme, connected, onUpdateBranch, openCommit, runHere]
+    [
+      baseRef,
+      busy,
+      busyAction,
+      colorScheme,
+      connected,
+      onOpenCommit,
+      onUpdateBranch,
+      openCommit,
+      runHere
+    ]
   )
 
   const header = onBack ? (

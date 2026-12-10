@@ -10,6 +10,7 @@ import {
 } from '../../source-control/changes/mobile-git-status-query'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
+import { useMobileRepoKind } from '../../source-control/lore/use-mobile-repo-kind'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 
@@ -61,7 +62,8 @@ export type WorkspaceDeleteLoss =
   | { kind: 'known'; changeCount: number; ignoredFiles: AtRiskLocalFiles | null }
 
 /** What desktop's delete dialog warns about, read on the row's own host: uncommitted changes and
- *  ignored files only this worktree holds. Folder rows and primary checkouts lose no files. */
+ *  ignored files only this worktree holds. Folder rows and primary checkouts lose no files. A Lore
+ *  workspace's at-risk files are its uncommitted changes, already counted from its status. */
 export function useWorkspaceDeleteLoss(args: {
   hostId: string
   /** The client that reaches the row's host, or null when it can't be reached. */
@@ -72,21 +74,37 @@ export function useWorkspaceDeleteLoss(args: {
   const { hostId, rowClient, routeHost, row } = args
   const enabled = folderIdOfSelector(row.worktreeId) === undefined && row.isMainWorktree !== true
   const host = { hostId, client: enabled ? rowClient : null }
-  const target = { exec: routeHost ?? LOCAL_EXECUTION_HOST_ID, worktree: row.worktreeId }
+  const exec = routeHost ?? LOCAL_EXECUTION_HOST_ID
+  const target = { exec, worktree: row.worktreeId }
   const status = useHostQuery(
     routeHost ? serverGitStatusSummaryQuery : gitStatusSummaryQuery,
     host,
     target,
     {}
   )
-  const ignored = useHostQuery(atRiskLocalFilesQuery, host, target, {})
+  const repoKind = useMobileRepoKind({
+    ...host,
+    connState: host.client ? 'connected' : 'disconnected',
+    exec,
+    worktreeId: row.worktreeId
+  })
+  const lore = repoKind === 'lore'
+  const ignored = useHostQuery(
+    atRiskLocalFilesQuery,
+    host,
+    target,
+    {},
+    {
+      enabled: repoKind !== null && !lore
+    }
+  )
   if (!enabled) {
     return { kind: 'none' }
   }
   if (!rowClient) {
     return { kind: 'unchecked' }
   }
-  if (status.isPending || ignored.isPending) {
+  if (status.isPending || repoKind === null || (!lore && ignored.isPending)) {
     return { kind: 'checking' }
   }
   if (status.data?.kind !== 'ready' || status.data.status.readError) {
@@ -95,9 +113,11 @@ export function useWorkspaceDeleteLoss(args: {
   return {
     kind: 'known',
     changeCount: status.data.status.entries.length,
-    // null is a host that predates the scan; undefined is a scan that failed, which is never "no files".
-    ignoredFiles:
-      ignored.isError || ignored.data === undefined
+    // null is a host that predates the scan, or a Lore workspace, whose status already counts them;
+    // undefined is a scan that failed, which is never "no files".
+    ignoredFiles: lore
+      ? null
+      : ignored.isError || ignored.data === undefined
         ? { count: 0, samplePaths: [], complete: false }
         : ignored.data
   }
