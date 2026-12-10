@@ -165,14 +165,14 @@ describe('Lore workspaces through the runtime', () => {
     const workspace = await createWorkspace('agent')
     const call = lore.call.bind(lore)
     let counted = 0
-    vi.spyOn(lore, 'call').mockImplementation(async (operation, ...args) => {
-      const value = await call(operation, ...args)
-      if (operation === 'countLoreInstanceChanges' && (counted += 1) === 1) {
-        // An agent still running in the workspace writes while it is being torn down.
+    const writeAfterFirstCount: LoreProcessClient['call'] = (operation, ...args) => {
+      if (operation === 'countLoreInstanceChanges' && (counted += 1) === 2) {
+        // An agent still running in the workspace wrote while it was being torn down.
         writeFileSync(join(workspace.path, 'late.txt'), 'late\n')
       }
-      return value
-    })
+      return call(operation, ...args)
+    }
+    vi.spyOn(lore, 'call').mockImplementation(writeAfterFirstCount)
 
     await expect(runtime.removeManagedWorktree(`id:${workspace.id}`)).rejects.toThrow(
       'This workspace has 1 uncommitted change'
@@ -185,11 +185,11 @@ describe('Lore workspaces through the runtime', () => {
   it('keep the workspace when Lore fails to delete its working copy', async () => {
     const workspace = await createWorkspace('agent')
     const call = lore.call.bind(lore)
-    vi.spyOn(lore, 'call').mockImplementation((operation, ...args) =>
+    const failToDelete: LoreProcessClient['call'] = (operation, ...args) =>
       operation === 'deleteLoreInstance'
         ? Promise.reject(new Error('Lore could not delete the folder'))
         : call(operation, ...args)
-    )
+    vi.spyOn(lore, 'call').mockImplementation(failToDelete)
 
     await expect(
       runtime.removeManagedWorktree(`id:${workspace.id}`, { force: true })
