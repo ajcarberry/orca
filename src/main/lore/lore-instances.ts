@@ -89,6 +89,10 @@ export async function createLoreInstance(
       await runLoreContentCall(candidate.path, (lore, globals) =>
         lore.fileReset(globals, { paths: ['.'], purge: true })
       )
+      // Lore still lists the files it just removed as new until it looks at the folder again.
+      await runLoreContentCall(candidate.path, (lore, globals) =>
+        lore.repositoryStatus(globals, { scan: true })
+      )
       await createLoreBranch(candidate.path, candidate.branchName)
     } catch (error) {
       await removeInstance(candidate.path)

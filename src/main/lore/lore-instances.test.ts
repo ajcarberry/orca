@@ -17,6 +17,7 @@ import {
   removeLoreTestRepositories,
   type LoreTestRepository
 } from './lore-repository.test-fixture'
+import { runLoreCall } from './lore-sdk-call'
 import { readLoreStatus } from './lore-status'
 
 afterEach(removeLoreTestRepositories)
@@ -50,6 +51,28 @@ describe('Lore instances', () => {
       { path: 'untracked.txt', action: 'add', staged: false }
     ])
     expect((await readLoreStatus(source.path)).branchName).toBe('main')
+  })
+
+  it('leaves a plain status of the new working copy with none of the files it started without', async () => {
+    const { source, folder } = await repositoryForInstances()
+    source.write('untracked.txt', 'new\n')
+    source.write('staged.txt', 'staged\n')
+    await source.stage(['staged.txt'])
+    // Looking at the source's files, as its Source Control panel does, puts them in Lore's record.
+    await readLoreStatus(source.path)
+    const target = join(folder, 'agent-1')
+
+    await createLoreInstance(source.path, [{ path: target, branchName: 'agent-1' }])
+
+    // What `lore status` prints in a terminal: Lore's record of the files, without looking at them.
+    const remembered = await runLoreCall(target, (lore, globals) =>
+      lore.repositoryStatus(globals, { staged: true })
+    )
+    expect(
+      remembered.flatMap((event) =>
+        event.tagName === 'repositoryStatusFile' ? event.data.path : []
+      )
+    ).toEqual([])
   })
 
   it('refuses a repository that keeps its own store, and leaves nothing behind', async () => {
