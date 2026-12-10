@@ -1,5 +1,4 @@
 import { access, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
 import { createLoreBranch, listLoreBranches } from './lore-branches'
 import { loreErrorMessage, runLoreCall, runLoreContentCall } from './lore-sdk-call'
 import { readLoreStatus } from './lore-status'
@@ -34,12 +33,15 @@ function describeCloneRefusal(error: unknown): Error | undefined {
   return undefined
 }
 
-async function listInstancePaths(repositoryPath: string): Promise<string[]> {
+/** Each working copy the repository registers, and whether that registration no longer describes what is at its path. */
+async function listInstances(repositoryPath: string): Promise<{ path: string; stale: boolean }[]> {
   const events = await runLoreCall(repositoryPath, (lore, globals) =>
     lore.repositoryInstanceList(globals, {})
   )
   return events.flatMap((event) =>
-    event.tagName === 'repositoryInstance' ? [event.data.path] : []
+    event.tagName === 'repositoryInstance'
+      ? [{ path: event.data.path, stale: Boolean(event.data.stale) }]
+      : []
   )
 }
 
@@ -106,14 +108,25 @@ async function canonicalPath(path: string): Promise<string> {
   return realpath(path).catch(() => path)
 }
 
-/** Whether the repository at `rootPath` lists a working copy at `instancePath` that is not itself. */
-async function isOtherInstance(rootPath: string, instancePath: string): Promise<boolean> {
+/**
+ * What the repository at `rootPath` registers at `instancePath`: a `live` working copy of its own,
+ * a `stale` registration (the folder is gone, or something else now sits there), or `none`. The
+ * repository's own path is never one of its working copies.
+ */
+async function instanceAt(
+  rootPath: string,
+  instancePath: string
+): Promise<'live' | 'stale' | 'none'> {
   const [root, instance] = await Promise.all([canonicalPath(rootPath), canonicalPath(instancePath)])
   if (root === instance) {
-    return false
+    return 'none'
   }
-  const listed = await Promise.all((await listInstancePaths(rootPath)).map(canonicalPath))
-  return listed.includes(instance)
+  for (const registered of await listInstances(rootPath)) {
+    if ((await canonicalPath(registered.path)) === instance) {
+      return registered.stale ? 'stale' : 'live'
+    }
+  }
+  return 'none'
 }
 
 /** How many files a working copy of the repository at `rootPath` has changed, staged or not; none for a path that is not one. */
@@ -121,20 +134,22 @@ export async function countLoreInstanceChanges(
   rootPath: string,
   instancePath: string
 ): Promise<number> {
-  if (!(await isOtherInstance(rootPath, instancePath)) || !(await exists(instancePath))) {
+  if ((await instanceAt(rootPath, instancePath)) !== 'live') {
     return 0
   }
   return (await readLoreStatus(instancePath)).files.length
 }
 
-/** Deletes a working copy `rootPath` lists at `instancePath` with all in it, or forgets one whose folder is gone; never the repository or an unlisted folder. */
+/**
+ * Removes the working copy the repository at `rootPath` has at `instancePath`, with its folder and
+ * whatever is uncommitted in it. A registration that no longer describes what is there is only
+ * forgotten; the repository itself, and a folder it does not register, are left alone.
+ */
 export async function deleteLoreInstance(rootPath: string, instancePath: string): Promise<void> {
-  if (!(await isOtherInstance(rootPath, instancePath))) {
-    return
-  }
-  if (await exists(join(instancePath, '.lore'))) {
+  const registered = await instanceAt(rootPath, instancePath)
+  if (registered === 'live') {
     await removeInstance(instancePath)
-    return
+  } else if (registered === 'stale') {
+    await runLoreCall(rootPath, (lore, globals) => lore.repositoryInstancePrune(globals, {}))
   }
-  await runLoreCall(rootPath, (lore, globals) => lore.repositoryInstancePrune(globals, {}))
 }

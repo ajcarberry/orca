@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { listLoreBranches } from './lore-branches'
@@ -167,6 +175,25 @@ describe('Lore instances', () => {
     expect(existsSync(join(source.path, 'src', 'a.txt'))).toBe(true)
     expect(existsSync(join(source.path, 'uncommitted.txt'))).toBe(true)
     expect(existsSync(join(plainFolder, 'keep.txt'))).toBe(true)
+  })
+
+  it('leaves alone another repository that now sits at a working copy’s old path', async () => {
+    const { source, folder } = await repositoryForInstances()
+    const { path } = await createLoreInstance(source.path, [
+      { path: join(folder, 'agent'), branchName: 'agent' }
+    ])
+    const other = await createLoreTestRepository({ sharedStore: true })
+    other.write('keep.txt', 'keep\n')
+    await other.commitAll('other')
+    other.write('uncommitted.txt', 'new\n')
+    renameSync(path, join(folder, 'agent-moved-aside'))
+    renameSync(other.path, path)
+
+    expect(await countLoreInstanceChanges(source.path, path)).toBe(0)
+    await deleteLoreInstance(source.path, path)
+
+    expect(existsSync(join(path, 'keep.txt'))).toBe(true)
+    expect(existsSync(join(path, 'uncommitted.txt'))).toBe(true)
   })
 
   it('forgets a working copy whose folder was removed by hand', async () => {

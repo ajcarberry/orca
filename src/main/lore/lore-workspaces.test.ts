@@ -10,6 +10,8 @@ import { addLocalRepoFromPath } from '../ipc/repos/local-repo-registration'
 import { Store } from '../persistence/loading-store/store'
 import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { teardownFolderWorkspacePtys } from '../runtime/workspaces/removal/folder-workspace-pty-teardown'
+import type * as FolderWorkspacePtyTeardown from '../runtime/workspaces/removal/folder-workspace-pty-teardown'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { GIT_METHODS } from '../runtime/rpc/methods/source-control/git/git'
 import { listLoreBranches } from './lore-branches'
@@ -30,6 +32,11 @@ vi.mock('../../shared/workspace-layout/layout-owner-switch', () => ({
 }))
 // The app forks the built Lore entry for each working copy; here one process runs from source.
 const loreProcess = vi.hoisted((): { client: LoreProcessClient | null } => ({ client: null }))
+// The real teardown, watched: a refused removal must not have stopped the workspace's sessions.
+vi.mock('../runtime/workspaces/removal/folder-workspace-pty-teardown', async (importOriginal) => {
+  const original = await importOriginal<typeof FolderWorkspacePtyTeardown>()
+  return { teardownFolderWorkspacePtys: vi.fn(original.teardownFolderWorkspacePtys) }
+})
 vi.mock('./lore-process', () => ({
   getLoreProcessClient: () => loreProcess.client,
   dropLoreProcessClient: () => undefined
@@ -136,6 +143,7 @@ describe('Lore workspaces through the runtime', () => {
 
   it('refuse to remove a workspace with uncommitted changes unless forced', async () => {
     const workspace = await createWorkspace('agent')
+    vi.mocked(teardownFolderWorkspacePtys).mockClear()
     writeFileSync(join(workspace.path, 'a.txt'), 'edited\n')
     writeFileSync(join(workspace.path, 'new.txt'), 'new\n')
 
@@ -149,12 +157,14 @@ describe('Lore workspaces through the runtime', () => {
     await expect(runtime.removeManagedWorktree(`id:${workspace.id}`)).rejects.toThrow(
       'This workspace has 1 uncommitted change'
     )
+    expect(teardownFolderWorkspacePtys).not.toHaveBeenCalled()
 
     const removed = await runtime.removeManagedWorktree(`id:${workspace.id}`, {
       force: true,
       deleteBranch: true
     })
 
+    expect(teardownFolderWorkspacePtys).toHaveBeenCalledTimes(1)
     expect(removed.warning).toBe('Lore cannot delete a branch, so this workspace’s branch is kept.')
     expect(existsSync(workspace.path)).toBe(false)
     expect(store.getWorktreeMeta(workspace.id)).toBeUndefined()
