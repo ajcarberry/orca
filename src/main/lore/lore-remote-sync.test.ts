@@ -2,17 +2,19 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { commitLoreStaged } from './lore-commit'
+import { readLoreFileDiff } from './lore-file-diff'
 import { pushLoreBranch, syncLoreRepository } from './lore-remote-sync'
 import {
   createLoreTestRepository,
-  removeLoreTestRepositories
+  removeLoreTestRepositories,
+  type LoreTestRepository
 } from './lore-repository.test-fixture'
 import {
   LORE_SERVER_BINARY,
   startLoreTestServer,
   type LoreTestServer
 } from './lore-server.test-fixture'
-import { stageLoreScope } from './lore-staging'
+import { stageLorePaths, stageLoreScope } from './lore-staging'
 import { readLoreStatus } from './lore-status'
 
 let server: LoreTestServer | undefined
@@ -22,6 +24,24 @@ afterEach(async () => {
   server = undefined
   await removeLoreTestRepositories()
 })
+
+/** Two copies of one repository, the first just synced to a revision the second made. */
+async function copiesAfterSync(
+  name: string
+): Promise<{ first: LoreTestRepository; second: LoreTestRepository }> {
+  server = await startLoreTestServer()
+  const url = server.repositoryUrl(name)
+  const first = await createLoreTestRepository({ url })
+  first.write('src/a.txt', 'one\n')
+  await first.commitAll('first')
+  await first.push()
+  const second = await createLoreTestRepository({ url, clone: true })
+  second.write('b.txt', 'two\n')
+  await second.commitAll('second')
+  await second.push()
+  await syncLoreRepository(first.path)
+  return { first, second }
+}
 
 describe('Lore push and sync without a remote', () => {
   it('report that the repository has no remote', async () => {
@@ -81,5 +101,39 @@ describe.skipIf(!LORE_SERVER_BINARY)('Lore push and sync against a local server'
       outcome: 'done',
       revisionNumber: 1
     })
+  })
+
+  it('diffs a file after a sync', async () => {
+    const { first } = await copiesAfterSync('diff-after-sync')
+    first.write('src/a.txt', 'one\ntwo\n')
+
+    expect(await readLoreFileDiff(first.path, join('src', 'a.txt'))).toMatchObject({
+      kind: 'text',
+      originalContent: 'one\n',
+      modifiedContent: 'one\ntwo\n'
+    })
+  })
+
+  it('stages a new file in an existing folder after a sync', async () => {
+    const { first } = await copiesAfterSync('stage-after-sync')
+    first.write('src/new.txt', 'new\n')
+
+    await stageLorePaths(first.path, [join('src', 'new.txt')])
+
+    expect((await readLoreStatus(first.path)).files).toEqual([
+      { path: join('src', 'new.txt'), action: 'add', staged: true }
+    ])
+  })
+
+  it('commits after a sync, and the revision reaches the other copy', async () => {
+    const { first, second } = await copiesAfterSync('commit-after-sync')
+    first.write('src/a.txt', 'one\ntwo\n')
+    await stageLoreScope(first.path, 'all')
+
+    expect((await commitLoreStaged(first.path, 'third')).revisionNumber).toBe(3)
+
+    expect(await pushLoreBranch(first.path)).toEqual({ outcome: 'done', revisionNumber: 3 })
+    expect(await syncLoreRepository(second.path)).toEqual({ outcome: 'done', revisionNumber: 3 })
+    expect(readFileSync(join(second.path, 'src', 'a.txt'), 'utf8')).toBe('one\ntwo\n')
   })
 })

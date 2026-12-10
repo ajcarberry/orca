@@ -1,6 +1,6 @@
 import { sep } from 'node:path'
 import { resolveLorePaths } from './lore-paths'
-import { runLoreCall, runLoreContentCall } from './lore-sdk-call'
+import { runLoreContentCall } from './lore-sdk-call'
 import { readLoreStatus } from './lore-status'
 import type { LoreStatus } from './lore-types'
 
@@ -32,7 +32,7 @@ export async function stageLorePaths(repositoryPath: string, filePaths: string[]
     return
   }
   const { paths } = await resolveChangeRequest(repositoryPath, filePaths)
-  await runLoreCall(repositoryPath, (lore, globals) => lore.fileStage(globals, { paths }))
+  await runLoreContentCall(repositoryPath, (lore, globals) => lore.fileStage(globals, { paths }))
 }
 
 /** `tracked` leaves new files unstaged; `all` stages them too. */
@@ -41,7 +41,7 @@ export async function stageLoreScope(
   scope: 'all' | 'tracked'
 ): Promise<void> {
   if (scope === 'all') {
-    await runLoreCall(repositoryPath, (lore, globals) =>
+    await runLoreContentCall(repositoryPath, (lore, globals) =>
       lore.fileStage(globals, { paths: ['.'], scan: true })
     )
     return
@@ -58,19 +58,19 @@ export async function unstageLorePaths(repositoryPath: string, filePaths: string
     return
   }
   const { paths, status, names } = await resolveChangeRequest(repositoryPath, filePaths)
-  await runLoreCall(repositoryPath, (lore, globals) => lore.fileUnstage(globals, { paths }))
+  await runLoreContentCall(repositoryPath, (lore, globals) => lore.fileUnstage(globals, { paths }))
   if (!status.files.some((file) => file.action === 'move' && file.staged && names(file.path))) {
     return
   }
   // Lore forgets an unstaged move and loses track of the path it left. Rebuilding its tracked
   // state finds that path again, but it also forgets every other move and unstages everything,
   // so the moves are declared again and what was to stay staged is staged again.
-  await runLoreCall(repositoryPath, (lore, globals) =>
+  await runLoreContentCall(repositoryPath, (lore, globals) =>
     lore.repositoryStatus(globals, { scan: true, reset: true })
   )
   for (const file of status.files) {
     if (file.action === 'move') {
-      await runLoreCall(repositoryPath, (lore, globals) =>
+      await runLoreContentCall(repositoryPath, (lore, globals) =>
         lore.fileDirtyMove(globals, { fromPath: file.fromPath, toPath: file.path })
       )
     }
@@ -79,7 +79,7 @@ export async function unstageLorePaths(repositoryPath: string, filePaths: string
     .filter((file) => file.staged && !names(file.path))
     .map((file) => file.path)
   if (stillStaged.length > 0) {
-    await runLoreCall(repositoryPath, (lore, globals) =>
+    await runLoreContentCall(repositoryPath, (lore, globals) =>
       lore.fileStage(globals, { paths: stillStaged })
     )
   }
@@ -102,7 +102,7 @@ export async function discardLorePaths(repositoryPath: string, filePaths: string
   }
   if (untracked.length > 0) {
     // Purge deletes what it is pointed at, so it only ever gets files status lists as new.
-    await runLoreCall(repositoryPath, (lore, globals) =>
+    await runLoreContentCall(repositoryPath, (lore, globals) =>
       lore.fileReset(globals, { paths: untracked, purge: true })
     )
   }

@@ -1,11 +1,11 @@
 import { LoreErrorCode } from '@lore-vcs/sdk/types/enums'
-import { loreErrorCode, runLoreCall } from './lore-sdk-call'
+import { loreErrorCode, runLoreContentCall } from './lore-sdk-call'
 
 export async function commitLoreStaged(
   repositoryPath: string,
   message: string
 ): Promise<{ revision: string; revisionNumber: number }> {
-  const events = await runLoreCall(repositoryPath, (lore, globals) =>
+  const events = await runLoreContentCall(repositoryPath, (lore, globals) =>
     lore.revisionCommit(globals, { message })
   ).catch((error: unknown) => {
     if (loreErrorCode(error) === LoreErrorCode.NOTHING_STAGED) {

@@ -35,8 +35,9 @@ export async function runLoreRemoteCall(
 }
 
 /**
- * A call that reads a revision's content: from this machine, and from the server only when it is
- * not here. A repository on a server keeps what was committed while connected on the server alone.
+ * A call that needs a revision's files or folders: from this machine, and from the server only when
+ * they are not here. A repository on a server keeps what was committed while connected, and what a
+ * sync brought, on the server alone.
  */
 export async function runLoreContentCall(
   repositoryPath: string,

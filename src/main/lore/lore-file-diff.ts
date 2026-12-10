@@ -7,7 +7,7 @@ import {
   validateGitRelativeFilePath
 } from '../filesystem/local-file-io/filesystem-path-containment'
 import { resolveLorePaths } from './lore-paths'
-import { runLoreCall, runLoreContentCall } from './lore-sdk-call'
+import { runLoreContentCall } from './lore-sdk-call'
 import { readLoreRevision } from './lore-status'
 import type { LoreFileDiff } from './lore-types'
 
@@ -67,7 +67,7 @@ async function readRevisionFileSize(
   filePath: string,
   revision: string
 ): Promise<number | undefined> {
-  const events = await runLoreCall(repositoryPath, (lore, globals) =>
+  const events = await runLoreContentCall(repositoryPath, (lore, globals) =>
     lore.fileInfo(globals, { paths: [filePath], revision })
   )
   const info = events.find((event) => event.tagName === 'fileInfo')?.data
