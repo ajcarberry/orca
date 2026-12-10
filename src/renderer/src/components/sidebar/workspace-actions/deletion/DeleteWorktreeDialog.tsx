@@ -17,10 +17,12 @@ import { useRemovalUnsavedFiles } from './use-removal-unsaved-files'
 import { persistDeleteWorktreeConfirmSkipPreference } from './delete-worktree-preference-toast'
 import {
   countFolderWorkspaceDeletes,
+  countLoreWorkspaceDeletes,
   getDeleteWorktreeDialogCopy,
   getDeleteWorktreeDialogTitle,
   getDeleteWorktreeLineageDialogDescription,
-  isFolderWorkspaceDelete as getIsFolderWorkspaceDelete
+  isFolderWorkspaceDelete as getIsFolderWorkspaceDelete,
+  isLoreWorkspaceDelete
 } from './delete-worktree-dialog-copy'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
@@ -107,7 +109,9 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
       isBatchDelete,
       worktreeCount: worktrees.length,
       folderWorkspaceDeleteCount: countFolderWorkspaceDeletes(repoMap, worktrees),
-      isFolderWorkspaceDelete
+      loreWorkspaceDeleteCount: countLoreWorkspaceDeletes(repoMap, worktrees),
+      isFolderWorkspaceDelete,
+      isLoreWorkspaceDelete: !isBatchDelete && isLoreWorkspaceDelete(repoMap, worktree)
     },
     t
   )
@@ -148,16 +152,8 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
   const canDeleteAllLineage =
     !isMainWorktree && !isBatchDelete && lineageDelete.deleteAllTargets.length > 1
   const deleteAllLineage = canDeleteAllLineage && !preserveChildrenSelected
-  const lineageFolderWorkspaceDeleteCount = useMemo(
-    () => countFolderWorkspaceDeletes(repoMap, lineageDelete.deleteAllTargets),
-    [lineageDelete.deleteAllTargets, repoMap]
-  )
   const lineageDeleteDescription = getDeleteWorktreeLineageDialogDescription(
-    {
-      childWorkspaceCount,
-      deleteTargetCount: lineageDelete.deleteAllTargets.length,
-      folderWorkspaceDeleteCount: lineageFolderWorkspaceDeleteCount
-    },
+    { childWorkspaceCount, deleteTargets: lineageDelete.deleteAllTargets, repoMap },
     t
   )
   const allowSkipConfirm =

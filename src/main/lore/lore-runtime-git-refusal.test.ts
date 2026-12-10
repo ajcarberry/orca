@@ -51,8 +51,8 @@ it('refuses runtime git requests for a Lore project, with Lore on or off', async
   const refused = { ok: false, error: { message: 'Not supported for Lore projects' } }
 
   // git.status builds a git provider; git.atRiskLocalFiles goes straight to the route helper.
+  // While Lore is on, Lore answers git.atRiskLocalFiles (lore-workspaces.test.ts).
   expect(await call('git.status', { worktree })).toMatchObject(refused)
-  expect(await call('git.atRiskLocalFiles', { worktree })).toMatchObject(refused)
 
   store.updateSettings({ experimentalLoreVcs: false })
   expect(await call('git.status', { worktree })).toMatchObject(refused)

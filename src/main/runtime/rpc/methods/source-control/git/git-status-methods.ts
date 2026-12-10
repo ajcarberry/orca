@@ -6,6 +6,7 @@ import {
   WorktreeSelector
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
 import { defineMethod } from '../../../core'
+import { readLoreRuntimeAtRiskLocalFiles } from '../../../../../lore/lore-runtime-at-risk-local-files'
 import { GIT_TASK_FOLDER_METHODS } from './git-task-folder-methods'
 
 function projectConflictOperation(
@@ -81,8 +82,13 @@ export const GIT_STATUS_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: WorktreeSelector,
-    handler: async (params, { runtime, signal }) =>
-      runtime.readRuntimeWorktreeAtRiskLocalFiles(params.worktree, signal)
+    handler: async (params, { runtime, signal }) => {
+      // The phone's loss warning before a delete; Lore answers it like the branch picker's requests.
+      const loreProject = await runtime.resolveRuntimeLoreProject(params.worktree)
+      return loreProject
+        ? readLoreRuntimeAtRiskLocalFiles(loreProject)
+        : runtime.readRuntimeWorktreeAtRiskLocalFiles(params.worktree, signal)
+    }
   }),
   defineMethod({
     name: 'git.conflictOperation',

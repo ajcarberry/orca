@@ -13,7 +13,8 @@ import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent
 import type { WorktreeStartupLaunch } from '../../../../shared/worktree/creation/launch-types'
 import type { AgentLaunchRuntime } from '../../../../shared/agent-launch/startup/agent-launch-runtime'
 import {
-  folderCreateResultWorktree,
+  folderCreateResult,
+  type FolderWorkspaceLineage,
   getRuntimeFolderWorkspaceInstanceId,
   mergeRuntimeFolderWorkspace
 } from '../catalog/runtime-folder-workspace'
@@ -73,6 +74,10 @@ export async function createRuntimeFolderWorktree(args: {
   promisedAgentChat?: boolean
   onWorkspaceCreated?: (worktreeId: string) => void
   draftPaste?: WorktreeStartupDraftPaste
+  /** Links the saved workspace to its parent; only a Lore workspace is linked. */
+  recordLineage?: (
+    worktree: ReturnType<typeof mergeRuntimeFolderWorkspace>
+  ) => FolderWorkspaceLineage
   deps: RuntimeFolderWorktreeCreateDeps
 }): Promise<CreateWorktreeResult> {
   const { request, repo, deps } = args
@@ -158,6 +163,7 @@ export async function createRuntimeFolderWorktree(args: {
   )
   args.onWorkspaceCreated?.(worktreeId)
   const worktree = mergeRuntimeFolderWorkspace(repo, worktreeId, meta)
+  const recorded = args.recordLineage?.(worktree)
   deps.invalidateResolvedWorktrees()
   deps.notifyWorktreesChanged(repo.id)
   deps.emitCreated({
@@ -180,7 +186,7 @@ export async function createRuntimeFolderWorktree(args: {
   const preparedSetup = isPreparedFolderSetup(setupResult) ? setupResult : undefined
   if (preparedSetup?.setup && deps.setup) {
     return {
-      worktree: folderCreateResultWorktree(worktree),
+      ...folderCreateResult(worktree, recorded),
       ...(await startRuntimeFolderWorktreeSetupTerminals({
         request,
         repo,
@@ -292,7 +298,7 @@ export async function createRuntimeFolderWorktree(args: {
     )
   }
   return {
-    worktree: folderCreateResultWorktree(worktree),
+    ...folderCreateResult(worktree, recorded),
     ...(startupTerminal ? { startupTerminal } : {}),
     ...(preparedSetup && request.awaitTerminalProvisioning
       ? { setupReceipt: buildRuntimeSetupReceipt(preparedSetup, false, null) }

@@ -10,6 +10,8 @@ import { addLocalRepoFromPath } from '../ipc/repos/local-repo-registration'
 import { Store } from '../persistence/loading-store/store'
 import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { RpcDispatcher } from '../runtime/rpc/dispatcher'
+import { GIT_METHODS } from '../runtime/rpc/methods/source-control/git/git'
 import { listLoreBranches } from './lore-branches'
 import { deleteLoreInstance } from './lore-instances'
 import type { LoreProcessClient } from './lore-process-client'
@@ -246,5 +248,31 @@ describe('Source Control in a Lore workspace', () => {
     await expect(call('git:blame', { worktreePath, filePath: 'work.txt' })).rejects.toThrow(
       'Not supported for Lore projects'
     )
+  })
+})
+
+describe('The loss warning before a Lore workspace is deleted', () => {
+  it('counts the uncommitted changes the runtime answers for its folder', async () => {
+    const dirty = await createWorkspace('dirty')
+    const clean = await createWorkspace('clean')
+    writeFileSync(join(dirty.path, 'a.txt'), 'edited\n')
+    writeFileSync(join(dirty.path, 'new.txt'), 'new\n')
+    const dispatcher = new RpcDispatcher({ runtime, methods: [...GIT_METHODS] })
+    const atRisk = (worktreeId: string): Promise<unknown> =>
+      dispatcher.dispatch({
+        id: 'request',
+        authToken: 'test',
+        method: 'git.atRiskLocalFiles',
+        params: { worktree: `id:${worktreeId}` }
+      })
+
+    expect(await atRisk(dirty.id)).toMatchObject({
+      ok: true,
+      result: { count: 2, samplePaths: ['a.txt', 'new.txt'], complete: true }
+    })
+    expect(await atRisk(clean.id)).toMatchObject({
+      ok: true,
+      result: { count: 0, samplePaths: [], complete: true }
+    })
   })
 })

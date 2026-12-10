@@ -6,7 +6,7 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { WorktreeAtRiskLocalFiles } from '../../../../../../shared/worktree/removal/at-risk-local-files'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
-import { isFolderWorkspaceDelete } from './delete-worktree-dialog-copy'
+import { isFolderWorkspaceDelete, isLoreWorkspaceDelete } from './delete-worktree-dialog-copy'
 import { resolveDeleteTargetGitContext } from './use-delete-worktree-status-hydration'
 
 export type DeleteWorktreeLocalFilesState =
@@ -17,6 +17,15 @@ export type DeleteWorktreeLocalFilesState =
 const CHECKING_STATE: DeleteWorktreeLocalFilesState = { status: 'checking' }
 const UNSUPPORTED_STATE: DeleteWorktreeLocalFilesState = { status: 'unsupported' }
 const EMPTY_STATES = new Map<string, DeleteWorktreeLocalFilesState>()
+
+// A Lore workspace loses exactly its uncommitted changes, which its change count already shows.
+function scansForAtRiskFiles(repoMap: ReadonlyMap<string, Repo>, target: Worktree): boolean {
+  return (
+    !target.isMainWorktree &&
+    !isFolderWorkspaceDelete(repoMap, target) &&
+    !isLoreWorkspaceDelete(repoMap, target)
+  )
+}
 
 /** Per-target ignored-file check state, including targets whose scans have yet to start. */
 export function useDeleteWorktreeAtRiskLocalFiles({
@@ -49,7 +58,7 @@ export function useDeleteWorktreeAtRiskLocalFiles({
 
   const startScans = useEffectEvent((signal: AbortSignal) => {
     for (const target of deleteTargets) {
-      if (target.isMainWorktree || isFolderWorkspaceDelete(repoMap, target)) {
+      if (!scansForAtRiskFiles(repoMap, target)) {
         continue
       }
       const identity = getWorktreeHostIdentity(target)
@@ -110,7 +119,7 @@ export function useDeleteWorktreeAtRiskLocalFiles({
     const currentSettled = settled.generation === generation ? settled.states : undefined
     const next = new Map<string, DeleteWorktreeLocalFilesState>()
     for (const target of deleteTargets) {
-      if (target.isMainWorktree || isFolderWorkspaceDelete(repoMap, target)) {
+      if (!scansForAtRiskFiles(repoMap, target)) {
         continue
       }
       const identity = getWorktreeHostIdentity(target)

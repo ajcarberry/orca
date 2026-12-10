@@ -1,7 +1,9 @@
 # Placement and remote execution
 
 Folder workspaces are valid. `new-child` and `new-top-level` make Git worktrees,
-never in a folder project; never `git init` a user's folder. From a multi-repo
+never in a folder project; never `git init` a user's folder. A Lore project
+(experimental) is the exception: there they make a Lore working copy of the
+project on a branch named after the workspace. From a multi-repo
 folder workspace, `new-child` nests under the folder and needs `--repo` naming
 the Git repo to create the worktree in.
 

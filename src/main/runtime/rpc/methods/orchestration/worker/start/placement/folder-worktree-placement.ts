@@ -1,3 +1,4 @@
+import { createsLoreWorkspaces } from '../../../../../../../../shared/lore/lore-workspace'
 import { isFolderRepo } from '../../../../../../../../shared/repository/repo-kind'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
@@ -7,7 +8,12 @@ export async function assertOrchestrationWorktreeCreationSupported(args: {
   repoSelector: string
   existingPlacement: string
 }): Promise<void> {
-  if (!isFolderRepo(await args.runtime.showRepo(args.repoSelector))) {
+  const repo = await args.runtime.showRepo(args.repoSelector)
+  // A Lore project's new workspace is a working copy of its own, as a git worktree is.
+  if (
+    !isFolderRepo(repo) ||
+    createsLoreWorkspaces(repo, args.runtime.requireStore().getSettings())
+  ) {
     return
   }
   throw new OrchestrationError(

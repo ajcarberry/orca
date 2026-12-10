@@ -38,9 +38,11 @@ export function deferred<T>(): {
 }
 
 /** A runtime with one coordinator and a worker terminal `term_worker`, its pane and process stubbed. */
-export function createWorkerReleaseFixture() {
+export function createWorkerReleaseFixture(
+  ...runtimeArgs: ConstructorParameters<typeof OrcaRuntimeService>
+) {
   const db = new OrchestrationDb(':memory:')
-  const runtime = new OrcaRuntimeService()
+  const runtime = new OrcaRuntimeService(...runtimeArgs)
   runtime.setOrchestrationDb(db)
   vi.spyOn(runtime, 'getTerminalPaneKey').mockImplementation((handle) =>
     handle === 'term_coord' ? coordinatorPaneKey : handle === 'term_worker' ? workerPaneKey : null

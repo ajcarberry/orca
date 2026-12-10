@@ -88,13 +88,27 @@ export function mergeRuntimeFolderWorkspace(
   }
 }
 
-export function folderCreateResultWorktree(worktree: Worktree): CreateWorktreeResult['worktree'] {
+/** What linking a new folder workspace to its parent recorded. */
+export type FolderWorkspaceLineage = Pick<
+  CreateWorktreeResult,
+  'lineage' | 'workspaceLineage' | 'crossStoreLineage' | 'warnings'
+>
+
+/** A folder create's result workspace, with the parent link `recorded` holds (a Lore workspace's). */
+export function folderCreateResult(
+  worktree: Worktree,
+  recorded?: FolderWorkspaceLineage
+): Pick<CreateWorktreeResult, 'worktree'> & FolderWorkspaceLineage {
   const { path, head, branch, isBare, isMainWorktree } = worktree
   return {
-    ...worktree,
-    parentWorktreeId: null,
-    childWorktreeIds: [],
-    lineage: null,
-    git: { path, head, branch, isBare, isMainWorktree }
+    worktree: {
+      ...worktree,
+      parentWorktreeId: recorded?.lineage?.parentWorktreeId ?? null,
+      childWorktreeIds: [],
+      lineage: recorded?.lineage ?? null,
+      ...(recorded ? { workspaceLineage: recorded.workspaceLineage } : {}),
+      git: { path, head, branch, isBare, isMainWorktree }
+    },
+    ...recorded
   }
 }

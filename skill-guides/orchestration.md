@@ -62,7 +62,10 @@ that the CLI is installed; a missing one fails as an `agent_readiness` timeout.
   turn.
 - `--worktree current` uses your workspace (folder projects stay in `current` or
   an existing workspace selector; `new-child` and `new-top-level` create Git
-  worktrees only). For another existing workspace—when the user names or passes
+  worktrees only, except in a Lore project (experimental), where they give the
+  worker its own working copy on its own branch, with no `--base-branch`; its
+  result is the commits on that branch, since Orca cannot merge Lore branches
+  yet). For another existing workspace—when the user names or passes
   one, when work is expected to continue on an existing workspace already in
   progress (such as a branch, PR or lane from `ORCA worktree ps` with no live
   worker to message), or when `SOUL.md` says to—pass `--worktree <selector>`

@@ -6,7 +6,7 @@ import {
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../shared/repository/repo-types'
-import { isLoreRepo } from '../../../../shared/repository/repo-kind'
+import { createsLoreWorkspaces } from '../../../../shared/lore/lore-workspace'
 import type { LoreVcsSettings } from '../../../../shared/lore/lore-vcs-settings'
 import { createLoreWorkspaceFolder, deleteLoreWorkspaceFolder } from '../../../lore/lore-workspaces'
 import {
@@ -135,11 +135,11 @@ export async function maybeMaterializePlainFolderTaskFolder(args: {
   memberBaseBranches?: Record<string, string>
   fallbackId: string
 }): Promise<MaterializedFolderTaskFolder | null> {
+  if (createsLoreWorkspaces(args.repo, args.settings)) {
+    return createLoreWorkspaceTaskFolder(args)
+  }
   if (getRepoExecutionHostId(args.repo) !== LOCAL_EXECUTION_HOST_ID) {
     return null
-  }
-  if (isLoreRepo(args.repo) && args.settings.experimentalLoreVcs === true) {
-    return createLoreWorkspaceTaskFolder(args)
   }
   const plan = resolveProjectPrimaryMembersForWorktree(args.store, args.repo)
   if (!plan) {

@@ -8,7 +8,7 @@ import {
   switchLoreRuntimeBranch
 } from '../../../../../lore/lore-runtime-branches'
 
-// The branch picker's two requests are the only runtime git requests Lore answers; every other one refuses a Lore project.
+// The branch picker's two requests and the loss warning's (git-status-methods) are the only runtime git requests Lore answers; every other one refuses a Lore project.
 export const GIT_BRANCH_METHODS = [
   defineMethod({
     name: 'git.localBranches',

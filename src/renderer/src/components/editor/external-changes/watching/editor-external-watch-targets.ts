@@ -11,7 +11,7 @@ import {
   toRuntimeExecutionHostId,
   toSshExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
+import { hasWorkingTreeSourceControl } from '../../../../../../shared/repository/repo-kind'
 import {
   canWatchLocalWindowsWslAliases,
   resolveEditorExternalWatchTargetRows
@@ -76,6 +76,7 @@ let cachedRepos: AppState['repos'] | null = null
 let cachedActiveWorktreeId: string | null = null
 let cachedActiveWorkspaceExecutionHostId: AppState['activeWorkspaceExecutionHostId'] = null
 let cachedRuntimeEnvironmentId: string | undefined
+let cachedLoreEnabled = false
 let cachedRightSidebarOpen: boolean | null = null
 let cachedRightSidebarTab: AppState['rightSidebarTab'] | null = null
 let cachedRightSidebarEffectiveTab: AppState['rightSidebarEffectiveTab'] | undefined
@@ -149,7 +150,9 @@ export function selectEditorExternalWatchTargets(
   const explorerWatchView = getExplorerWatchView(state)
   const runtimeEnvironmentId = state.settings?.activeRuntimeEnvironmentId?.trim() || undefined
   const activeWorkspaceExecutionHostId = state.activeWorkspaceExecutionHostId ?? null
+  const loreEnabled = state.settings?.experimentalLoreVcs === true
   if (
+    cachedLoreEnabled === loreEnabled &&
     cachedSectionTargets === sectionTargets &&
     cachedOpenFiles === state.openFiles &&
     cachedWorktreesByRepo === selectWorktreesByRepo(state) &&
@@ -208,7 +211,7 @@ export function selectEditorExternalWatchTargets(
   const sourceControlCanConsumeWatch =
     !!activeWorktreeId &&
     !!activeRepo &&
-    isGitRepoKind(activeRepo) &&
+    hasWorkingTreeSourceControl(activeRepo, loreEnabled) &&
     !state.gitStatusHugeByWorktree[activeWorktreeId] &&
     (!activeRepo.connectionId ||
       state.sshConnectionStates.get(activeRepo.connectionId)?.status === 'connected')
@@ -252,6 +255,7 @@ export function selectEditorExternalWatchTargets(
   cachedActiveWorktreeId = state.activeWorktreeId
   cachedActiveWorkspaceExecutionHostId = activeWorkspaceExecutionHostId
   cachedRuntimeEnvironmentId = runtimeEnvironmentId
+  cachedLoreEnabled = loreEnabled
   cachedRightSidebarOpen = state.rightSidebarOpen
   cachedRightSidebarTab = state.rightSidebarTab
   cachedRightSidebarEffectiveTab = state.rightSidebarEffectiveTab

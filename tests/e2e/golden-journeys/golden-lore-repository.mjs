@@ -15,18 +15,25 @@ function write(file, content) {
   writeFileSync(join(repositoryPath, file), content)
 }
 
-if (command === 'seed') {
-  // One committed file, then an edit to it for the journey to stage and commit.
+if (command === 'seed' || command === 'seed-shared') {
+  // One committed file; `seed` then edits it for the journey to stage and commit.
+  // `seed-shared` keeps the store under HOME, so the repository can have workspaces.
   await lore
     .repositoryCreate(
       { ...globals, offline: true },
-      { repositoryUrl: 'orca-e2e-lore', useSharedStore: LoreSharedStoreMode.DISABLED }
+      {
+        repositoryUrl: 'orca-e2e-lore',
+        useSharedStore:
+          command === 'seed-shared' ? LoreSharedStoreMode.ENABLED : LoreSharedStoreMode.DISABLED
+      }
     )
     .collectAsync()
   write('src/index.ts', 'export const hello = "world"\n')
   await lore.fileStage(globals, { paths: ['.'], scan: true }).collectAsync()
   await lore.revisionCommit(globals, { message: 'initial' }).collectAsync()
-  write('src/index.ts', 'export const hello = "golden lore loop"\n')
+  if (command === 'seed') {
+    write('src/index.ts', 'export const hello = "golden lore loop"\n')
+  }
 } else if (command === 'inspect') {
   const history = await lore.revisionHistory(globals, { length: 1 }).collectAsync()
   const status = await lore.repositoryStatus(globals, { scan: true, staged: true }).collectAsync()

@@ -14,7 +14,10 @@ import {
 } from '../../../../../shared/source-control/ai/generation/commit-message-generation-settings'
 import type { HostedReviewProvider } from '../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import type { ResolvedSourceControlAiGenerationParams } from '../../../../../shared/source-control/ai/source-control-ai-operation-resolution'
-import { splitWorktreeIdForFilesystem } from '../../../../../shared/worktree/id'
+import {
+  isFolderWorkspaceInstanceId,
+  splitWorktreeIdForFilesystem
+} from '../../../../../shared/worktree/id'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TextGenerationFailureFields } from '../../../../../shared/text-generation/text-generation-failure-copy'
 
@@ -77,7 +80,8 @@ export type RuntimeGenerateCommitMessageOverrides = {
 export type RuntimeGeneratePullRequestFieldsOverrides = RuntimeGenerateCommitMessageOverrides
 
 export function resolveLocalWorktreePath(context: RuntimeGitContext): string {
-  return context.worktreeId
+  // A folder project's workspace can own a folder (a Lore working copy) that its id does not name.
+  return context.worktreeId && !isFolderWorkspaceInstanceId(context.worktreeId)
     ? (splitWorktreeIdForFilesystem(context.worktreeId)?.worktreePath ?? context.worktreePath)
     : context.worktreePath
 }
