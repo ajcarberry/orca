@@ -22,7 +22,8 @@ export type LoreProcessClient = {
 const MINUTE_MS = 60_000
 
 // Work on the local repository scales with its size, so it gets time. A call that asks the server
-// can block for minutes when the server is gone, so the ones that only read from it get little.
+// can block for minutes when the server is gone, so remote state, which only asks, and a diff,
+// which is bounded in size and may read from the server, get little.
 const DEFAULT_CALL_TIMEOUT_MS = 10 * MINUTE_MS
 const CALL_TIMEOUTS_MS: Partial<Record<LoreOperationName, number>> = {
   readLoreRemoteState: MINUTE_MS / 2,

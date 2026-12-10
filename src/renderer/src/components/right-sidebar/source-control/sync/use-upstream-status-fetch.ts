@@ -9,7 +9,7 @@ export function useSourceControlUpstreamStatusFetch({
   activeWorktreeId,
   fetchUpstreamStatus,
   isBranchVisible,
-  hasSourceControl,
+  isFolder,
   worktreePath
 }: {
   activeRepoTarget: SourceControlWorktreeContext['activeRepoTarget']
@@ -17,14 +17,13 @@ export function useSourceControlUpstreamStatusFetch({
   activeWorktreeId: string | null
   fetchUpstreamStatus: SourceControlStoreActions['fetchUpstreamStatus']
   isBranchVisible: boolean
-  hasSourceControl: boolean
+  isFolder: boolean
   worktreePath: string | null
 }): void {
   const scope = useSourceControlScope()
   useEffect(() => {
-    // Avoid Git subprocesses while the sidebar is hidden. For Lore this is the read when the panel
-    // shows the project: its remote state asks the server, so status polling never reads it.
-    if (!activeWorktreeId || !worktreePath || !hasSourceControl || !isBranchVisible) {
+    // Avoid Git subprocesses while the sidebar is hidden.
+    if (!activeWorktreeId || !worktreePath || isFolder || !isBranchVisible) {
       return
     }
     const connectionId = sourceControlConnectionId(scope, activeWorktreeId)
@@ -42,7 +41,7 @@ export function useSourceControlUpstreamStatusFetch({
     activeWorktreeId,
     fetchUpstreamStatus,
     isBranchVisible,
-    hasSourceControl,
+    isFolder,
     worktreePath
   ])
 }

@@ -26,7 +26,7 @@ export type WorkspaceBranchPickerProps = {
   repoId: string
   target: RuntimeClientTarget
   branch: string
-  /** Lists and creates local branches only. */
+  /** Skips the search for remote branches. */
   localOnly?: boolean
   /** Replaces the generic agent notice, e.g. when the working agent is this chat's own. */
   agentNotice?: string

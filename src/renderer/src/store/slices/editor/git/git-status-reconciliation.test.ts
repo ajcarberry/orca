@@ -3,6 +3,7 @@ import type { GitStatusEntry } from '../../../../../../shared/git/status/git-sta
 import type { OpenFile } from '../types/open-file'
 import {
   areGitStatusEntriesEqual,
+  areUpstreamStatusesEqual,
   reconcileOpenFilesForStatus,
   toOpenConflictMetadata
 } from './git-status-reconciliation'
@@ -80,5 +81,26 @@ describe('areGitStatusEntriesEqual', () => {
       { path: 'a.txt', status: 'modified', area: 'staged', indexOid }
     ]
     expect(areGitStatusEntriesEqual(staged('aaaa'), staged('bbbb'))).toBe(false)
+  })
+})
+
+describe('areUpstreamStatusesEqual', () => {
+  it('tells apart two Lore remote states that share the same git counts', () => {
+    const upToDate = {
+      hasUpstream: true,
+      ahead: 0,
+      behind: 0,
+      loreRemoteState: { state: 'tracked', localAhead: false, remoteAhead: false }
+    } as const
+    const ahead = {
+      ...upToDate,
+      loreRemoteState: { state: 'tracked', localAhead: true, remoteAhead: false }
+    } as const
+
+    expect(areUpstreamStatusesEqual(upToDate, ahead)).toBe(false)
+    expect(
+      areUpstreamStatusesEqual(upToDate, { ...ahead, loreRemoteState: { state: 'unreachable' } })
+    ).toBe(false)
+    expect(areUpstreamStatusesEqual(upToDate, { ...upToDate })).toBe(true)
   })
 })

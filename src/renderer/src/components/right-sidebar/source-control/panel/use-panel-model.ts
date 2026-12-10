@@ -56,7 +56,6 @@ export function useSourceControlPanelModel() {
     isCreatePrIntentInFlight,
     isCreatingPr,
     isExecutingBulk,
-    hasSourceControl,
     isHostedReviewCreationLoading,
     isHostedReviewStateLoading,
     isRemoteOperationActive,
@@ -184,7 +183,9 @@ export function useSourceControlPanelModel() {
     activeWorktreeId,
     fetchUpstreamStatus,
     isBranchVisible,
-    hasSourceControl,
+    // A Lore project has the folder layout and still has a remote state to read. This is its read
+    // when the panel shows the project: the state asks the server, so status polling never reads it.
+    isFolder: foundation.isFolder && !foundation.isLore,
     worktreePath
   })
   const gitHistoryCommitActions = useGitHistoryCommitActions({

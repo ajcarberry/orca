@@ -154,21 +154,28 @@ describe('Source Control requests for a Lore project', () => {
     // Epoch milliseconds, as git history reports them.
     expect(initial.timestamp).toBeGreaterThan(1_577_836_800_000)
     expect(second.timestamp).toBeGreaterThanOrEqual(initial.timestamp ?? Infinity)
-    // A full page may have more behind it.
+    // More revisions exist only past a page that leaves one out.
     expect(await call('git:history', { worktreePath, limit: 1 })).toMatchObject({
       items: [{ displayId: 'r2' }],
-      hasMore: true
+      hasMore: true,
+      limit: 1
+    })
+    expect(await call('git:history', { worktreePath, limit: 2 })).toMatchObject({
+      items: [{ displayId: 'r2' }, { displayId: 'r1' }],
+      hasMore: false,
+      limit: 2
     })
   })
 
   it('refuse push and sync for a repository without a remote', async () => {
     const worktreePath = repository.path
 
+    // The panel reads the reason of a failed push from a line that starts with fatal:.
     await expect(call('git:push', { worktreePath })).rejects.toThrow(
-      'This Lore repository has no remote'
+      /^fatal: This Lore repository has no remote$/
     )
     await expect(call('git:pull', { worktreePath })).rejects.toThrow(
-      'This Lore repository has no remote'
+      /^This Lore repository has no remote$/
     )
   })
 

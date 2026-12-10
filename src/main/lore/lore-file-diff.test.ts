@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readLoreFileDiff } from './lore-file-diff'
@@ -117,8 +117,21 @@ describe('readLoreFileDiff', () => {
     await expect(readLoreFileDiff(repository.path, 'linked/secret.txt')).rejects.toThrow(
       'Access denied: linked is a symbolic link'
     )
-    await expect(readLoreFileDiff(repository.path, 'b.txt', 'linked/secret.txt')).rejects.toThrow(
-      'Access denied: linked is a symbolic link'
-    )
+    expect(readFileSync(join(outside, 'secret.txt'), 'utf8')).toBe('SENTINEL\n')
+  })
+
+  it('diffs a file that became a folder as deleted', async () => {
+    const repository = await createLoreTestRepository()
+    repository.write('a.txt', 'one\n')
+    await repository.commitAll('first')
+    repository.remove('a.txt')
+    repository.write('a.txt/inside.txt', 'inside\n')
+
+    expect(await readLoreFileDiff(repository.path, 'a.txt')).toEqual({
+      kind: 'text',
+      patch: '--- a.txt@1\n+++ /dev/null\n@@ -1 +0,0 @@\n-one\n',
+      originalContent: 'one\n',
+      modifiedContent: ''
+    })
   })
 })

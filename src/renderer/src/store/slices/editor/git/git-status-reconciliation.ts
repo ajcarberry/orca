@@ -126,7 +126,8 @@ export function areUpstreamStatusesEqual(
     prev.behind === next.behind &&
     prev.hasConfiguredPushTarget === next.hasConfiguredPushTarget &&
     prev.behindCommitsArePatchEquivalent === next.behindCommitsArePatchEquivalent &&
-    prev.upstreamOid === next.upstreamOid
+    prev.upstreamOid === next.upstreamOid &&
+    areLoreRemoteStatesEqual(prev.loreRemoteState, next.loreRemoteState)
   )
 }
 
@@ -214,4 +215,18 @@ export function reconcileOpenFilesForStatus(
   })
 
   return changed ? nextOpenFiles : openFiles
+}
+
+function areLoreRemoteStatesEqual(
+  prev: GitUpstreamStatus['loreRemoteState'],
+  next: GitUpstreamStatus['loreRemoteState']
+): boolean {
+  if (prev?.state !== next?.state) {
+    return false
+  }
+  return (
+    prev?.state !== 'tracked' ||
+    next?.state !== 'tracked' ||
+    (prev.localAhead === next.localAhead && prev.remoteAhead === next.remoteAhead)
+  )
 }

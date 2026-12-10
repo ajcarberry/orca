@@ -17,7 +17,7 @@ import {
 import { getGitCurrentBranchName } from '../refs/git-current-branch'
 import { isBaseOfItself, resolveBranchRange } from './git-history-branch-range'
 
-function clampHistoryLimit(limit: number | undefined): number {
+export function clampHistoryLimit(limit: number | undefined): number {
   if (!Number.isFinite(limit)) {
     return GIT_HISTORY_DEFAULT_LIMIT
   }

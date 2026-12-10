@@ -11,7 +11,7 @@ export function SourceControlBranchPicker({
   model: SourceControlPanelModel
   /** Replaces the worktree's git branch, for a project that keeps its branch elsewhere (Lore). */
   branch?: string
-  /** Lists and creates local branches only, for a project with no remote branches to find. */
+  /** Skips the search for remote branches, for a project that has none. */
   localOnly?: boolean
 }) {
   const {

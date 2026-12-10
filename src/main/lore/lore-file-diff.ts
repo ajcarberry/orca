@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LoreErrorCode } from '@lore-vcs/sdk/types/enums'
 import { isBinaryBuffer } from '../../shared/file-preview/binary-buffer'
-import { isPathAbsentError } from '../filesystem/local-file-io/filesystem-path-containment'
+import {
+  isPathAbsentError,
+  validateGitRelativeFilePath
+} from '../filesystem/local-file-io/filesystem-path-containment'
 import { resolveLorePaths } from './lore-paths'
 import { loreErrorCode, runLoreCall, runLoreRemoteCall } from './lore-sdk-call'
 import { readLoreRevision } from './lore-status'
@@ -13,19 +16,19 @@ const BINARY_PATCH = 'Binary files differ\n'
 // Lore refuses to diff a working file past this size, and takes minutes over an original that large.
 const MAX_DIFF_FILE_BYTES = 8 * 1024 * 1024
 
-/** `fromPath` is the path a moved file had in the current revision. */
+/** `fromPath` is the path a moved file had in the current revision; it is read from there only. */
 export async function readLoreFileDiff(
   repositoryPath: string,
   requestedPath: string,
   requestedFromPath?: string
 ): Promise<LoreFileDiff> {
-  const [filePath, fromPath] = await resolveLorePaths(
-    repositoryPath,
-    requestedFromPath === undefined ? [requestedPath] : [requestedPath, requestedFromPath]
-  )
+  const [filePath] = await resolveLorePaths(repositoryPath, [requestedPath])
+  const originalPath =
+    requestedFromPath === undefined
+      ? filePath
+      : validateGitRelativeFilePath(repositoryPath, requestedFromPath)
   // One revision for the patch and the original, so a commit in between cannot mix two snapshots.
   const { revision } = await readLoreRevision(repositoryPath)
-  const originalPath = fromPath ?? filePath
   const [originalSize, modifiedSize] = await Promise.all([
     readRevisionFileSize(repositoryPath, originalPath, revision),
     readWorkingFileSize(join(repositoryPath, filePath))
@@ -34,39 +37,38 @@ export async function readLoreFileDiff(
     return { kind: 'too-large' }
   }
 
-  const readDiff = async (run: typeof runLoreCall): Promise<LoreFileDiff> => {
-    const [original, modified] = await Promise.all([
-      originalSize === undefined
-        ? Buffer.alloc(0)
-        : readRevisionFile(run, repositoryPath, originalPath, revision),
-      modifiedSize === undefined ? Buffer.alloc(0) : readFile(join(repositoryPath, filePath))
-    ])
-    // Lore only calls a modified file binary; an added or deleted one comes back as a text patch.
-    if (isBinaryBuffer(original) || isBinaryBuffer(modified)) {
-      return { kind: 'binary' }
-    }
-    const events = await run(repositoryPath, (lore, globals) =>
-      lore.fileDiff(globals, { paths: [filePath], sourceRevision: revision })
-    )
-    const patch = events.find((event) => event.tagName === 'fileDiff')?.data.patch ?? ''
-    if (patch === BINARY_PATCH) {
-      return { kind: 'binary' }
-    }
-    return {
-      kind: 'text',
-      patch,
-      originalContent: original.toString('utf8'),
-      modifiedContent: modified.toString('utf8')
+  let run = runLoreCall
+  let original: Buffer = Buffer.alloc(0)
+  if (originalSize !== undefined) {
+    try {
+      original = await readRevisionFile(run, repositoryPath, originalPath, revision)
+    } catch (error) {
+      if (loreErrorCode(error) !== LoreErrorCode.ADDRESS_NOT_FOUND) {
+        throw error
+      }
+      // The revision's content is not on this machine, so it and the patch come from the server.
+      run = runLoreRemoteCall
+      original = await readRevisionFile(run, repositoryPath, originalPath, revision)
     }
   }
-  try {
-    return await readDiff(runLoreCall)
-  } catch (error) {
-    // The revision's content is not on this machine, so it is read from the server.
-    if (loreErrorCode(error) !== LoreErrorCode.ADDRESS_NOT_FOUND) {
-      throw error
-    }
-    return readDiff(runLoreRemoteCall)
+  const modified =
+    modifiedSize === undefined ? Buffer.alloc(0) : await readFile(join(repositoryPath, filePath))
+  // Lore only calls a modified file binary; an added or deleted one comes back as a text patch.
+  if (isBinaryBuffer(original) || isBinaryBuffer(modified)) {
+    return { kind: 'binary' }
+  }
+  const events = await run(repositoryPath, (lore, globals) =>
+    lore.fileDiff(globals, { paths: [filePath], sourceRevision: revision })
+  )
+  const patch = events.find((event) => event.tagName === 'fileDiff')?.data.patch ?? ''
+  if (patch === BINARY_PATCH) {
+    return { kind: 'binary' }
+  }
+  return {
+    kind: 'text',
+    patch,
+    originalContent: original.toString('utf8'),
+    modifiedContent: modified.toString('utf8')
   }
 }
 
@@ -83,10 +85,11 @@ async function readRevisionFileSize(
   return info && !info.flagAdded ? info.size : undefined
 }
 
-/** The size of the file on disk, or undefined when it is not there. */
+/** The size of the file on disk, or undefined when no file is there. */
 async function readWorkingFileSize(absolutePath: string): Promise<number | undefined> {
   try {
-    return (await stat(absolutePath)).size
+    const entry = await stat(absolutePath)
+    return entry.isFile() ? entry.size : undefined
   } catch (error) {
     if (isPathAbsentError(error)) {
       return undefined

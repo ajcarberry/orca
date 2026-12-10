@@ -63,13 +63,16 @@ function toGitHistoryItem(revision: LoreRevision): GitHistoryItem {
   }
 }
 
-/** One page of revisions, newest first. Lore has no upstream refs, so nothing is incoming or outgoing. */
+/**
+ * One page of at most `limit` revisions, newest first; a revision past the page means more exist.
+ * Lore has no upstream refs, so nothing is incoming or outgoing.
+ */
 export function toGitHistoryResult(revisions: LoreRevision[], limit: number): GitHistoryResult {
   return {
-    items: revisions.map(toGitHistoryItem),
+    items: revisions.slice(0, limit).map(toGitHistoryItem),
     hasIncomingChanges: false,
     hasOutgoingChanges: false,
-    hasMore: revisions.length === limit,
+    hasMore: revisions.length > limit,
     limit
   }
 }

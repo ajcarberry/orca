@@ -4,10 +4,7 @@ import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
 } from '../../shared/execution-host/execution-host'
-import {
-  GIT_HISTORY_DEFAULT_LIMIT,
-  GIT_HISTORY_MAX_LIMIT
-} from '../../shared/git/history/git-history-types'
+import { clampHistoryLimit } from '../../shared/git/history/git-history-execution'
 import { parseGitStageWorktreeScope } from '../../shared/git/paths/git-stage-worktree-scope'
 import { isLoreRepo } from '../../shared/repository/repo-kind'
 import type { Repo } from '../../shared/repository/repo-types'
@@ -103,20 +100,23 @@ const LORE_HANDLERS: Partial<Record<string, LoreHandler>> = {
   'git:upstreamStatus': async (lore, repositoryPath) =>
     toGitUpstreamStatus(await lore.call('readLoreRemoteState', repositoryPath)),
   'git:history': async (lore, repositoryPath, request) => {
-    const limit = historyLimit(request.limit)
-    return toGitHistoryResult(await lore.call('readLoreHistory', repositoryPath, limit), limit)
+    const limit = clampHistoryLimit(typeof request.limit === 'number' ? request.limit : undefined)
+    // One revision past the page tells whether more exist.
+    return toGitHistoryResult(await lore.call('readLoreHistory', repositoryPath, limit + 1), limit)
   },
-  'git:push': async (lore, repositoryPath) =>
-    requireRemote(await lore.call('pushLoreBranch', repositoryPath)),
+  // The panel shows the reason of a failed push from a line that starts with fatal:, as git writes it.
+  'git:push': async (lore, repositoryPath) => {
+    try {
+      requireRemote(await lore.call('pushLoreBranch', repositoryPath))
+    } catch (error) {
+      throw new Error(`fatal: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error
+      })
+    }
+  },
   // Pull is Lore's sync: the checkout moves to the remote's latest revision of its branch.
   'git:pull': async (lore, repositoryPath) =>
     requireRemote(await lore.call('syncLoreRepository', repositoryPath))
-}
-
-function historyLimit(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0
-    ? Math.min(value, GIT_HISTORY_MAX_LIMIT)
-    : GIT_HISTORY_DEFAULT_LIMIT
 }
 
 function requireRemote(result: LoreRemoteSyncResult): void {

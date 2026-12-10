@@ -128,23 +128,73 @@ describe('Lore staging', () => {
     expect(await stagedPaths(repository)).toEqual([])
   })
 
-  it('keeps every moved file one change when one is staged and then unstaged', async () => {
+  it('refuses a folder that holds a changed file behind a symbolic link, and leaves its target alone', async () => {
+    const outside = createLoreTestOutsideFolder()
+    writeFileSync(join(outside, 'secret.txt'), 'SENTINEL\n')
     const repository = await createLoreTestRepository()
-    repository.write('old.txt', 'moved\n')
-    repository.write('other.txt', 'other\n')
-    repository.write('untouched-old.txt', 'also moved\n')
+    repository.write('dir/a.txt', 'a\n')
+    await repository.commitAll('first')
+    repository.remove('dir/a.txt')
+    repository.link('dir/a.txt', join(outside, 'secret.txt'))
+
+    for (const act of [stageLorePaths, unstageLorePaths, discardLorePaths]) {
+      await expect(act(repository.path, ['dir'])).rejects.toThrow(
+        'Access denied: dir/a.txt is a symbolic link'
+      )
+    }
+
+    expect(readFileSync(join(outside, 'secret.txt'), 'utf8')).toBe('SENTINEL\n')
+    expect(await stagedPaths(repository)).toEqual([])
+  })
+
+  it('stages a tracked file that became a symbolic link as deleted when everything is staged', async () => {
+    const outside = createLoreTestOutsideFolder()
+    writeFileSync(join(outside, 'secret.txt'), 'SENTINEL\n')
+    const repository = await createLoreTestRepository()
+    repository.write('a.txt', 'a\n')
+    await repository.commitAll('first')
+    repository.remove('a.txt')
+    repository.link('a.txt', join(outside, 'secret.txt'))
+    repository.link('link.txt', join(outside, 'secret.txt'))
+    repository.link('linked', outside)
+
+    await stageLoreScope(repository.path, 'all')
+
+    expect((await readLoreStatus(repository.path)).files).toEqual([
+      { path: 'a.txt', action: 'delete', staged: true }
+    ])
+    expect(readFileSync(join(outside, 'secret.txt'), 'utf8')).toBe('SENTINEL\n')
+  })
+
+  it('keeps every moved file one change, and what stays staged, when a staged move is unstaged', async () => {
+    const repository = await createLoreTestRepository()
+    for (const file of ['old.txt', 'kept-old.txt', 'loose-old.txt', 'edited.txt', 'other.txt']) {
+      repository.write(file, `${file}\n`)
+    }
     await repository.commitAll('first')
     await repository.move('old.txt', 'new.txt')
-    await repository.move('untouched-old.txt', 'untouched-new.txt')
+    await repository.move('kept-old.txt', 'kept-new.txt')
+    await repository.move('loose-old.txt', 'loose-new.txt')
+    repository.write('edited.txt', 'edited\n')
     repository.write('other.txt', 'other\nedited\n')
+    repository.write('added.txt', 'added\n')
 
-    await stageLorePaths(repository.path, ['new.txt', 'other.txt'])
+    await stageLorePaths(repository.path, [
+      'new.txt',
+      'kept-new.txt',
+      'edited.txt',
+      'other.txt',
+      'added.txt'
+    ])
     await unstageLorePaths(repository.path, ['new.txt', 'other.txt'])
 
     expect((await readLoreStatus(repository.path)).files).toEqual([
+      { path: 'added.txt', action: 'add', staged: true },
+      { path: 'edited.txt', action: 'modify', staged: true },
+      { path: 'kept-new.txt', action: 'move', fromPath: 'kept-old.txt', staged: true },
+      { path: 'loose-new.txt', action: 'move', fromPath: 'loose-old.txt', staged: false },
       { path: 'new.txt', action: 'move', fromPath: 'old.txt', staged: false },
-      { path: 'other.txt', action: 'modify', staged: false },
-      { path: 'untouched-new.txt', action: 'move', fromPath: 'untouched-old.txt', staged: false }
+      { path: 'other.txt', action: 'modify', staged: false }
     ])
   })
 })

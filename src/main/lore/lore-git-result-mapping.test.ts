@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toGitDiffResult, toGitStatusResult } from './lore-git-result-mapping'
+import { toGitDiffResult, toGitStatusResult, toGitUpstreamStatus } from './lore-git-result-mapping'
 
 describe('Lore results as Source Control results', () => {
   it('places each Lore file in the staged, unstaged or untracked area, and carries the Lore branch and revision but no git head or branch', () => {
@@ -60,6 +60,27 @@ describe('Lore results as Source Control results', () => {
       originalIsBinary: true,
       modifiedIsBinary: true,
       tooLarge: true
+    })
+  })
+
+  it('reports an upstream for every remote state but none, always without counts', () => {
+    expect(toGitUpstreamStatus({ state: 'none' })).toEqual({
+      hasUpstream: false,
+      ahead: 0,
+      behind: 0,
+      loreRemoteState: { state: 'none' }
+    })
+    expect(toGitUpstreamStatus({ state: 'not-signed-in' })).toEqual({
+      hasUpstream: true,
+      ahead: 0,
+      behind: 0,
+      loreRemoteState: { state: 'not-signed-in' }
+    })
+    expect(toGitUpstreamStatus({ state: 'unreachable' })).toEqual({
+      hasUpstream: true,
+      ahead: 0,
+      behind: 0,
+      loreRemoteState: { state: 'unreachable' }
     })
   })
 })

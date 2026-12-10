@@ -1,9 +1,8 @@
-import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { LoreRemoteState } from '../../../../../../shared/lore/lore-remote-state'
 
 /** A short label for the Lore remote state. Lore reports only which side is ahead, so it never shows a count. */
-export function loreRemoteStateLabel(remote: LoreRemoteState, t: Translate = translate): string {
+export function loreRemoteStateLabel(remote: LoreRemoteState, t: Translate): string {
   switch (remote.state) {
     case 'none':
       return t('sourceControl.lore.remote.none', 'No remote')
