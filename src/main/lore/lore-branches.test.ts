@@ -6,9 +6,20 @@ import {
   createLoreTestRepository,
   removeLoreTestRepositories
 } from './lore-repository.test-fixture'
+import {
+  LORE_SERVER_BINARY,
+  startLoreTestServer,
+  type LoreTestServer
+} from './lore-server.test-fixture'
 import { readLoreStatus } from './lore-status'
 
-afterEach(removeLoreTestRepositories)
+let server: LoreTestServer | undefined
+
+afterEach(async () => {
+  await server?.stop()
+  server = undefined
+  await removeLoreTestRepositories()
+})
 
 describe('Lore branches', () => {
   it('lists the branches and marks the current one', async () => {
@@ -64,5 +75,25 @@ describe('Lore branches', () => {
 
     expect((await readLoreStatus(repository.path)).branchName).toBe('feature/x')
     expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('not committed\n')
+  })
+})
+
+describe.skipIf(!LORE_SERVER_BINARY)('Lore branches against a local server', () => {
+  it('switches to a branch whose files only the server has', async () => {
+    server = await startLoreTestServer()
+    const repository = await createLoreTestRepository({ url: server.repositoryUrl('branches') })
+    repository.write('a.txt', 'base\n')
+    await repository.commitAll('base')
+    await repository.push()
+    await createLoreBranch(repository.path, 'feature')
+    repository.write('a.txt', 'feature\n')
+    await repository.commitAll('feature')
+
+    await switchLoreBranch(repository.path, 'main')
+    expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('base\n')
+    expect((await readLoreStatus(repository.path)).branchName).toBe('main')
+
+    await switchLoreBranch(repository.path, 'feature')
+    expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('feature\n')
   })
 })

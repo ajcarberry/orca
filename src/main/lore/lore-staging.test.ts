@@ -7,10 +7,21 @@ import {
   removeLoreTestRepositories,
   type LoreTestRepository
 } from './lore-repository.test-fixture'
+import {
+  LORE_SERVER_BINARY,
+  startLoreTestServer,
+  type LoreTestServer
+} from './lore-server.test-fixture'
 import { discardLorePaths, stageLorePaths, stageLoreScope, unstageLorePaths } from './lore-staging'
 import { readLoreStatus } from './lore-status'
 
-afterEach(removeLoreTestRepositories)
+let server: LoreTestServer | undefined
+
+afterEach(async () => {
+  await server?.stop()
+  server = undefined
+  await removeLoreTestRepositories()
+})
 
 async function repositoryWithEdits(): Promise<LoreTestRepository> {
   const repository = await createLoreTestRepository()
@@ -196,5 +207,24 @@ describe('Lore staging', () => {
       { path: 'new.txt', action: 'move', fromPath: 'old.txt', staged: false },
       { path: 'other.txt', action: 'modify', staged: false }
     ])
+  })
+})
+
+describe.skipIf(!LORE_SERVER_BINARY)('Lore staging against a local server', () => {
+  it('discards a change and a deletion whose originals only the server has', async () => {
+    server = await startLoreTestServer()
+    const repository = await createLoreTestRepository({ url: server.repositoryUrl('discard') })
+    repository.write('a.txt', 'one\n')
+    repository.write('b.txt', 'two\n')
+    await repository.commitAll('first')
+    await repository.push()
+    repository.write('a.txt', 'edited\n')
+    repository.remove('b.txt')
+
+    await discardLorePaths(repository.path, ['a.txt', 'b.txt'])
+
+    expect(readFileSync(join(repository.path, 'a.txt'), 'utf8')).toBe('one\n')
+    expect(readFileSync(join(repository.path, 'b.txt'), 'utf8')).toBe('two\n')
+    expect((await readLoreStatus(repository.path)).files).toEqual([])
   })
 })

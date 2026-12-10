@@ -34,6 +34,25 @@ export async function runLoreRemoteCall(
   return start(sdk.lore, { repositoryPath, workingDirectory: repositoryPath }).collectAsync()
 }
 
+/**
+ * A call that reads a revision's content: from this machine, and from the server only when it is
+ * not here. A repository on a server keeps what was committed while connected on the server alone.
+ */
+export async function runLoreContentCall(
+  repositoryPath: string,
+  start: (sdk: typeof lore, globals: LoreGlobalArgs) => LoreFluentApi
+): Promise<LoreEvent[]> {
+  try {
+    return await runLoreCall(repositoryPath, start)
+  } catch (error) {
+    // Lore wraps this failure in the call that hit it, so only its message says what it was.
+    if (!loreErrorMessage(error).includes('Address not found')) {
+      throw error
+    }
+    return runLoreRemoteCall(repositoryPath, start)
+  }
+}
+
 /** Lore's error code for a failed call, read by shape because the SDK class comes from a lazy import. */
 export function loreErrorCode(error: unknown): number | undefined {
   return error instanceof Error && 'returnCode' in error && typeof error.returnCode === 'number'

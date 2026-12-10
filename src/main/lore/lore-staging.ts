@@ -1,6 +1,6 @@
 import { sep } from 'node:path'
 import { resolveLorePaths } from './lore-paths'
-import { runLoreCall } from './lore-sdk-call'
+import { runLoreCall, runLoreContentCall } from './lore-sdk-call'
 import { readLoreStatus } from './lore-status'
 import type { LoreStatus } from './lore-types'
 
@@ -96,7 +96,7 @@ export async function discardLorePaths(repositoryPath: string, filePaths: string
   const tracked = paths.filter((filePath) => !added.has(filePath))
   const untracked = paths.filter((filePath) => added.has(filePath))
   if (tracked.length > 0) {
-    await runLoreCall(repositoryPath, (lore, globals) =>
+    await runLoreContentCall(repositoryPath, (lore, globals) =>
       lore.fileReset(globals, { paths: tracked })
     )
   }

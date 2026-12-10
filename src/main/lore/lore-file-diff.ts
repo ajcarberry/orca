@@ -1,14 +1,13 @@
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { LoreErrorCode } from '@lore-vcs/sdk/types/enums'
 import { isBinaryBuffer } from '../../shared/file-preview/binary-buffer'
 import {
   isPathAbsentError,
   validateGitRelativeFilePath
 } from '../filesystem/local-file-io/filesystem-path-containment'
 import { resolveLorePaths } from './lore-paths'
-import { loreErrorCode, runLoreCall, runLoreRemoteCall } from './lore-sdk-call'
+import { runLoreCall, runLoreContentCall } from './lore-sdk-call'
 import { readLoreRevision } from './lore-status'
 import type { LoreFileDiff } from './lore-types'
 
@@ -37,27 +36,17 @@ export async function readLoreFileDiff(
     return { kind: 'too-large' }
   }
 
-  let run = runLoreCall
-  let original: Buffer = Buffer.alloc(0)
-  if (originalSize !== undefined) {
-    try {
-      original = await readRevisionFile(run, repositoryPath, originalPath, revision)
-    } catch (error) {
-      if (loreErrorCode(error) !== LoreErrorCode.ADDRESS_NOT_FOUND) {
-        throw error
-      }
-      // The revision's content is not on this machine, so it and the patch come from the server.
-      run = runLoreRemoteCall
-      original = await readRevisionFile(run, repositoryPath, originalPath, revision)
-    }
-  }
+  const original =
+    originalSize === undefined
+      ? Buffer.alloc(0)
+      : await readRevisionFile(repositoryPath, originalPath, revision)
   const modified =
     modifiedSize === undefined ? Buffer.alloc(0) : await readFile(join(repositoryPath, filePath))
   // Lore only calls a modified file binary; an added or deleted one comes back as a text patch.
   if (isBinaryBuffer(original) || isBinaryBuffer(modified)) {
     return { kind: 'binary' }
   }
-  const events = await run(repositoryPath, (lore, globals) =>
+  const events = await runLoreContentCall(repositoryPath, (lore, globals) =>
     lore.fileDiff(globals, { paths: [filePath], sourceRevision: revision })
   )
   const patch = events.find((event) => event.tagName === 'fileDiff')?.data.patch ?? ''
@@ -99,7 +88,6 @@ async function readWorkingFileSize(absolutePath: string): Promise<number | undef
 }
 
 async function readRevisionFile(
-  run: typeof runLoreCall,
   repositoryPath: string,
   filePath: string,
   revision: string
@@ -108,7 +96,7 @@ async function readRevisionFile(
   const exportDirectory = await mkdtemp(join(tmpdir(), 'orca-lore-diff-'))
   try {
     const output = join(exportDirectory, 'original')
-    await run(repositoryPath, (lore, globals) =>
+    await runLoreContentCall(repositoryPath, (lore, globals) =>
       lore.fileWrite(globals, { path: filePath, revision, output })
     )
     return await readFile(output)

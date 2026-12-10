@@ -7,6 +7,7 @@ import {
 import { clampHistoryLimit } from '../../shared/git/history/git-history-execution'
 import { parseGitStageWorktreeScope } from '../../shared/git/paths/git-stage-worktree-scope'
 import { isLoreRepo } from '../../shared/repository/repo-kind'
+import type { LoreRemoteState } from '../../shared/lore/lore-remote-state'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
@@ -97,8 +98,13 @@ const LORE_HANDLERS: Partial<Record<string, LoreHandler>> = {
   // Lore has no upstream ref to watch.
   'git:setStatusUpstreamRefWatch': () => undefined,
   // Asks the server, so the panel requests it only on demand, never while polling status.
+  // A state that could not be read is unreachable, so the panel does not keep the last one it had.
   'git:upstreamStatus': async (lore, repositoryPath) =>
-    toGitUpstreamStatus(await lore.call('readLoreRemoteState', repositoryPath)),
+    toGitUpstreamStatus(
+      await lore
+        .call('readLoreRemoteState', repositoryPath)
+        .catch((): LoreRemoteState => ({ state: 'unreachable' }))
+    ),
   'git:history': async (lore, repositoryPath, request) => {
     const limit = clampHistoryLimit(typeof request.limit === 'number' ? request.limit : undefined)
     // One revision past the page tells whether more exist.

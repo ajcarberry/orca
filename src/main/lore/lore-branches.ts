@@ -1,4 +1,4 @@
-import { runLoreCall } from './lore-sdk-call'
+import { runLoreCall, runLoreContentCall } from './lore-sdk-call'
 import type { LoreBranch } from './lore-types'
 
 export async function listLoreBranches(repositoryPath: string): Promise<LoreBranch[]> {
@@ -18,5 +18,7 @@ export async function createLoreBranch(repositoryPath: string, name: string): Pr
 }
 
 export async function switchLoreBranch(repositoryPath: string, name: string): Promise<void> {
-  await runLoreCall(repositoryPath, (lore, globals) => lore.branchSwitch(globals, { branch: name }))
+  await runLoreContentCall(repositoryPath, (lore, globals) =>
+    lore.branchSwitch(globals, { branch: name })
+  )
 }

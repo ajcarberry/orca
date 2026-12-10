@@ -92,4 +92,29 @@ describe.skipIf(!LORE_SERVER_BINARY)('Lore remote requests against a local serve
       lore: { branchName: 'main', revisionNumber: 2 }
     })
   })
+
+  // The read waits out the remote state deadline before its process is killed.
+  it(
+    'report the server unreachable when the remote state gets no answer',
+    { timeout: 120_000 },
+    async () => {
+      server = await startLoreTestServer()
+      const repository = await createLoreTestRepository({ url: server.repositoryUrl('goes-away') })
+      repository.write('a.txt', 'one\n')
+      await repository.commitAll('first')
+      await repository.push()
+      await addLocalRepoFromPath(store, repository.path)
+      expect(await call('git:upstreamStatus', repository.path)).toEqual(tracked(false, false))
+
+      await server.stop()
+      server = undefined
+
+      expect(await call('git:upstreamStatus', repository.path)).toEqual({
+        hasUpstream: true,
+        ahead: 0,
+        behind: 0,
+        loreRemoteState: { state: 'unreachable' }
+      })
+    }
+  )
 })
