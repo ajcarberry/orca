@@ -38,11 +38,13 @@ type SnapshotInput = {
   commitOid: string | null
   filter: MobileDiffReviewQueueFilter
   setActionError: (message: string | null) => void
+  /** A Lore checkout's review reads no branch compare; null until the project's kind is known. */
+  lore: boolean | null
 }
 
 // Review's files, notes and branch compare, built on the git.status entry Changes shares.
 export function useMobileDiffReviewSnapshot(input: SnapshotInput) {
-  const { client, connState, hostId, worktreeId, commitOid, filter, setActionError } = input
+  const { client, connState, hostId, worktreeId, commitOid, filter, setActionError, lore } = input
   const loadGenerationRef = useRef(0)
   const [screenState, setScreenState] = useState<ReviewScreenState>({ kind: 'loading' })
   // When the status read behind the shown queue landed; a worktree diff is reused only for the same read.
@@ -135,6 +137,9 @@ export function useMobileDiffReviewSnapshot(input: SnapshotInput) {
         return
       }
       setScreenState(keepReady({ kind: 'loading' }))
+      if (lore === null) {
+        return
+      }
       if (commitOid) {
         try {
           const nextState = await loadMobileDiffReviewCommitSnapshot(client, worktreeId, commitOid)
@@ -209,7 +214,8 @@ export function useMobileDiffReviewSnapshot(input: SnapshotInput) {
       const { snapshot, branch } = startMobileDiffReviewSnapshot(client, worktreeId, {
         status: statusInput,
         compareAgainstUpstream,
-        cacheBranchCompare
+        cacheBranchCompare,
+        lore
       })
       try {
         // The branch section lists the compare's files; a worktree section shows without it.
@@ -242,7 +248,7 @@ export function useMobileDiffReviewSnapshot(input: SnapshotInput) {
     void buildSnapshot(
       worktreeReview ? queryClient.getQueryData<GitStatusRead>(statusKey) : undefined
     )
-  }, [client, commitOid, connState, queryClient, reloadNonce, statusKey, worktreeReview])
+  }, [client, commitOid, connState, lore, queryClient, reloadNonce, statusKey, worktreeReview])
 
   // Closing Review ends its build, so a compare it is still reading is not read again for later git changes.
   useEffect(

@@ -15,11 +15,7 @@ export type LoreRemoteDropdownCopy = {
 
 export type LoreDropdownCopy = { commit: CommitDropdownCopy; remote: LoreRemoteDropdownCopy }
 
-/**
- * A Lore project's actions: Commit, Push and Sync, every other remote and review action needing git.
- * Lore reports no counts, so its rows carry no status. Sync is Lore's pull (the `pull` row): it moves
- * the checkout to the remote's latest revision.
- */
+/** A Lore project's actions: Commit, Push and Sync (Lore's pull, the `pull` row), without counts; every other remote or review action needs git. */
 export function buildLoreDropdownItems(
   ctx: DropdownActionContext,
   copy: LoreDropdownCopy

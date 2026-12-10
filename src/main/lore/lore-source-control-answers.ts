@@ -72,11 +72,7 @@ async function switchBranch(
   return { ok: true, branch: name }
 }
 
-/**
- * Lore's answer to each Source Control operation, by its name after `git:` (desktop) or `git.`
- * (runtime). Both transports send the same request fields, so one table serves them. An operation
- * missing here is refused for a Lore project.
- */
+/** Lore's answer to each Source Control operation, named after `git:` (desktop) or `git.` (runtime); one missing here is refused for Lore. */
 const LORE_HANDLERS: Partial<Record<string, LoreHandler>> = {
   status: async (lore, repositoryPath) =>
     toGitStatusResult(await lore.call('readLoreStatus', repositoryPath)),
@@ -123,6 +119,8 @@ const LORE_HANDLERS: Partial<Record<string, LoreHandler>> = {
   },
   // Lore has no upstream ref to watch.
   setStatusUpstreamRefWatch: () => undefined,
+  // The file explorer dims nothing as ignored in a Lore project.
+  checkIgnored: (): string[] => [],
   // Asks the server, so the panel requests it only on demand, never while polling status.
   // A state that could not be read is unreachable, so the panel does not keep the last one it had.
   upstreamStatus: async (lore, repositoryPath) =>

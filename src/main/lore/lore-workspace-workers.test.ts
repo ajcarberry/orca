@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Repo } from '../../shared/repository/repo-types'
+import type { RuntimeTerminalShow } from '../../shared/terminal/runtime/runtime-terminal-contracts'
 import { getRepoMainWorktreeId } from '../../shared/worktree/id'
 import { addLocalRepoFromPath } from '../ipc/repos/local-repo-registration'
 import { Store } from '../persistence/loading-store/store'
@@ -76,13 +77,22 @@ function runWorkersAsLocalCommands(coordinatorWorkspaceId: () => string): Map<st
     return { handle, worktreeId: workspace.id, title: 'worker' }
   })
   vi.mocked(runtime.showTerminal).mockImplementation(
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: worker start reads only the handle, worktree and status of a shown terminal.
-    async (handle) =>
-      ({
-        handle,
-        worktreeId: workspaceOfTerminal.get(handle) ?? coordinatorWorkspaceId(),
-        status: 'running'
-      }) as never
+    async (handle): Promise<RuntimeTerminalShow> => ({
+      handle,
+      ptyId: null,
+      worktreeId: workspaceOfTerminal.get(handle) ?? coordinatorWorkspaceId(),
+      worktreePath: '',
+      branch: '',
+      tabId: '',
+      leafId: '',
+      title: 'worker',
+      connected: true,
+      writable: true,
+      lastOutputAt: null,
+      preview: '',
+      paneRuntimeId: 0,
+      rendererGraphEpoch: 0
+    })
   )
   const workerNumber = (handle: string): string | undefined =>
     /^term_worker_(\d+)$/.exec(handle)?.[1]?.padStart(12, '0')

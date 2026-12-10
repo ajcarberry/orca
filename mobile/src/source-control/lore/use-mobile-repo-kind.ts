@@ -15,10 +15,7 @@ import { useHostQuery } from '../../query/host-query'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 
-/**
- * The kind of the project a worktree belongs to, from the host's project list; null until that list
- * has answered. A list that cannot be read, or a project it does not name, reads as git, as before.
- */
+/** The worktree's project kind from the host's list; null while it is read, and git offline, unread or unlisted (git's panel has those states). */
 export function useMobileRepoKind(args: {
   hostId: string
   client: RpcClient | null
@@ -36,7 +33,7 @@ export function useMobileRepoKind(args: {
     { enabled: args.connState === 'connected' }
   )
   if (!data) {
-    return isError ? 'git' : null
+    return isError || args.connState !== 'connected' ? 'git' : null
   }
   const repoId = getRepoIdFromWorktreeId(args.worktreeId)
   const twins = data.catalog.filter((candidate) => candidate.id === repoId)

@@ -4,6 +4,13 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
+import {
+  getLoreBatchDeleteDescription,
+  getLoreDeleteScope,
+  getLoreWithChildrenDeleteDescription,
+  isLoreDeleteScope,
+  type LoreDeleteScope
+} from './delete-lore-workspace-copy'
 
 type WorktreeRepoRef = Pick<Worktree, 'repoId' | 'taskFolderRoot' | 'taskFolderMembers'>
 
@@ -45,15 +52,16 @@ export function countLoreWorkspaceDeletes(
   return worktrees.filter((item) => isLoreWorkspaceDelete(repoMap, item)).length
 }
 
-type DeleteRemovalScope = 'folder' | 'lore' | 'mixed' | 'loreMixed' | 'git'
+type DeleteRemovalScope = 'folder' | 'mixed' | 'git' | LoreDeleteScope
 
 function getDeleteRemovalScope(
   deleteCount: number,
   folderDeleteCount: number,
   loreDeleteCount: number
 ): DeleteRemovalScope {
-  if (loreDeleteCount > 0) {
-    return loreDeleteCount === deleteCount ? 'lore' : 'loreMixed'
+  const lore = getLoreDeleteScope(deleteCount, folderDeleteCount, loreDeleteCount)
+  if (lore) {
+    return lore
   }
   if (deleteCount > 0 && folderDeleteCount === deleteCount) {
     return 'folder'
@@ -78,27 +86,8 @@ function getBatchDeleteDescription(
       }
     )
   }
-  if (scope === 'lore') {
-    return t(
-      'auto.components.sidebar.DeleteWorktreeDialog.removeBatchLore',
-      'Deletes <target>{{count}} workspaces</target> and their folders from disk, with any uncommitted changes. Their Lore branches are kept.',
-      {
-        count,
-        defaultValue_one:
-          'Deletes <target>{{count}} workspace</target> and its folder from disk, with any uncommitted changes. Its Lore branch is kept.'
-      }
-    )
-  }
-  if (scope === 'loreMixed') {
-    return t(
-      'auto.components.sidebar.DeleteWorktreeDialog.removeBatchLoreMixed',
-      'Deletes <target>{{count}} workspaces</target>. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.',
-      {
-        count,
-        defaultValue_one:
-          'Deletes <target>{{count}} workspace</target>. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.'
-      }
-    )
+  if (isLoreDeleteScope(scope)) {
+    return getLoreBatchDeleteDescription(count, scope, t)
   }
   if (scope === 'mixed') {
     return t(
@@ -190,27 +179,8 @@ export function getDeleteWorktreeLineageDialogDescription(
     countFolderWorkspaceDeletes(args.repoMap, args.deleteTargets),
     countLoreWorkspaceDeletes(args.repoMap, args.deleteTargets)
   )
-  if (scope === 'lore') {
-    return t(
-      'auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenLore',
-      'Deletes this workspace and {{count}} children from disk, with any uncommitted changes. Lore branches are kept.',
-      {
-        count,
-        defaultValue_one:
-          'Deletes this workspace and {{count}} child from disk, with any uncommitted changes. Lore branches are kept.'
-      }
-    )
-  }
-  if (scope === 'loreMixed') {
-    return t(
-      'auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenLoreMixed',
-      'Removes this workspace and {{count}} children from Orca. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.',
-      {
-        count,
-        defaultValue_one:
-          'Removes this workspace and {{count}} child from Orca. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.'
-      }
-    )
+  if (isLoreDeleteScope(scope)) {
+    return getLoreWithChildrenDeleteDescription(count, scope, t)
   }
   if (scope === 'folder') {
     return t(

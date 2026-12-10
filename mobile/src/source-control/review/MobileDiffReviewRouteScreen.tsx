@@ -13,6 +13,9 @@ import { useHostConnectionInputs } from '../../transport/connection/client-conte
 import { useHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import { BRIDGE_OPEN_INTENT_ROUTE_PARAM } from '../../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
 import { useWorkspaceRouteHandoff } from '../../navigation/workspace-route-handoff'
+import { useWorkspaceExecutionHost } from '../../navigation/workspace-execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
+import { useMobileRepoKind } from '../lore/use-mobile-repo-kind'
 
 // Keep the screen importable by the page: native route modules mount the shell.
 export function MobileDiffReviewRouteScreen() {
@@ -43,6 +46,14 @@ export function MobileDiffReviewRouteScreen() {
   const { client, state: connState } = useWorkspaceClient(hostId)
   const forceReconnect = useForceReconnect()
   const hostConnection = useHostConnectionInputs(hostId)
+  // A Lore project's review sends only what Lore answers: its status and diffs.
+  const kind = useMobileRepoKind({
+    hostId,
+    client,
+    connState,
+    exec: useWorkspaceExecutionHost() ?? LOCAL_EXECUTION_HOST_ID,
+    worktreeId
+  })
 
   const openSession = useCallback(() => {
     const query = new URLSearchParams({
@@ -69,7 +80,8 @@ export function MobileDiffReviewRouteScreen() {
     commitOid,
     initialLine,
     onOpenSession: openSession,
-    onReconnect: forceReconnect
+    onReconnect: forceReconnect,
+    lore: kind === null ? null : kind === 'lore'
   })
 
   return (

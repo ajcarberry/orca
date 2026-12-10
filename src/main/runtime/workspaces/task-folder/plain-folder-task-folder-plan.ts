@@ -6,9 +6,13 @@ import {
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../shared/repository/repo-types'
-import { createsLoreWorkspaces } from '../../../../shared/lore/lore-workspace'
 import type { LoreVcsSettings } from '../../../../shared/lore/lore-vcs-settings'
-import { createLoreWorkspaceFolder, deleteLoreWorkspaceFolder } from '../../../lore/lore-workspaces'
+import {
+  createLoreWorkspaceTaskFolder,
+  createsLoreWorkspaces,
+  deleteLoreWorkspaceFolder,
+  type LoreWorkspaceTaskFolder
+} from '../../../lore/lore-workspaces'
 import {
   computeWorkspaceRoot,
   getWorktreePathSettings
@@ -26,8 +30,6 @@ type PlainFolderTaskFolder = {
   taskFolderRoot: string
   members: TaskFolderMemberCheckout[]
 }
-/** A Lore working copy the workspace owns; Lore deletes it, never the task folder cleanup. */
-type LoreWorkspaceTaskFolder = { taskFolderRoot: string; loreRepositoryPath: string }
 export type MaterializedFolderTaskFolder = PlainFolderTaskFolder | LoreWorkspaceTaskFolder
 
 function sanitizeWorkspaceSegment(raw: string, fallback: string): string {
@@ -51,81 +53,70 @@ function sanitizeBranchName(raw: string, fallback: string): string {
   return cleaned || fallback
 }
 
-type TaskRootNameArgs = {
+/** Computes a unique TaskFolder root path under the configured workspace root for a plain-folder project. */
+export async function resolvePlainFolderTaskRootPath(args: {
   repo: Repo
   settings: WorktreePathSettingsInput
   requestedName?: string
   fallbackId: string
-}
-
-// A taken name gets `-2`, `-3`, … after it.
-const MAX_TASK_ROOT_SUFFIX = 10_000
-
-/** The workspace root and the first task root name for a new workspace of a plain-folder project. */
-function taskRootNaming(args: TaskRootNameArgs): {
-  workspaceRoot: string
-  candidate: (suffix?: number) => { path: string; branchName: string }
-} {
+}): Promise<{ taskRootPath: string; branchName: string }> {
   const pathSettings = getWorktreePathSettings(args.repo, args.settings)
   const workspaceRoot = computeWorkspaceRoot(args.repo.path, pathSettings)
   const shortId = args.fallbackId.replaceAll(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'task'
   const baseSegment = sanitizeWorkspaceSegment(args.requestedName ?? '', `workspace-${shortId}`)
   const baseBranchName = sanitizeBranchName(args.requestedName ?? '', `workspace-${shortId}`)
-  return {
-    workspaceRoot,
-    candidate: (suffix) => ({
-      path: path.join(workspaceRoot, suffix ? `${baseSegment}-${suffix}` : baseSegment),
-      branchName: suffix ? `${baseBranchName}-${suffix}` : baseBranchName
-    })
-  }
-}
 
-/** Computes a unique TaskFolder root path under the configured workspace root for a plain-folder project. */
-export async function resolvePlainFolderTaskRootPath(
-  args: TaskRootNameArgs
-): Promise<{ taskRootPath: string; branchName: string }> {
-  const { workspaceRoot, candidate } = taskRootNaming(args)
   await fs.mkdir(workspaceRoot, { recursive: true })
-  for (let suffix = 1; ; suffix += 1) {
-    const { path: taskRootPath, branchName } = candidate(suffix === 1 ? undefined : suffix)
+  let candidate = path.join(workspaceRoot, baseSegment)
+  let branchName = baseBranchName
+  let suffix = 2
+  while (true) {
     try {
       // Exclusive mkdir atomically claims the directory so concurrent creates cannot share a root.
-      await fs.mkdir(taskRootPath)
-      return { taskRootPath, branchName }
+      await fs.mkdir(candidate)
+      return { taskRootPath: candidate, branchName }
     } catch (error) {
-      const taken = error && typeof error === 'object' && 'code' in error && error.code === 'EEXIST'
-      if (!taken || suffix + 1 >= MAX_TASK_ROOT_SUFFIX) {
-        throw error
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'EEXIST' &&
+        suffix < 10_000
+      ) {
+        candidate = path.join(workspaceRoot, `${baseSegment}-${suffix}`)
+        branchName = `${baseBranchName}-${suffix}`
+        suffix += 1
+        continue
       }
+      throw error
     }
   }
 }
 
-// Lore claims the folder and the branch itself, so its candidates are only names; a few suffice.
+// Lore claims the folder and the branch itself, so a Lore workspace is given its names to try in turn.
 const LORE_WORKSPACE_CANDIDATES = 100
 
-async function createLoreWorkspaceTaskFolder(
-  args: TaskRootNameArgs & { baseBranch?: string }
-): Promise<LoreWorkspaceTaskFolder> {
-  if (args.baseBranch) {
-    throw new Error(
-      'A Lore workspace starts at the project’s current revision; it cannot take a base branch'
-    )
-  }
-  const { workspaceRoot, candidate } = taskRootNaming(args)
-  await fs.mkdir(workspaceRoot, { recursive: true })
-  const candidates = Array.from({ length: LORE_WORKSPACE_CANDIDATES }, (_, index) =>
-    candidate(index === 0 ? undefined : index + 1)
+/** The folders and branch names a new Lore workspace tries in turn, named as a task root is. */
+export function loreWorkspaceCandidates(args: {
+  repo: Repo
+  settings: WorktreePathSettingsInput
+  requestedName?: string
+  fallbackId: string
+}): { path: string; branchName: string }[] {
+  const workspaceRoot = computeWorkspaceRoot(
+    args.repo.path,
+    getWorktreePathSettings(args.repo, args.settings)
   )
-  const created = await createLoreWorkspaceFolder(args.repo.path, candidates)
-  return { taskFolderRoot: created.path, loreRepositoryPath: args.repo.path }
+  const shortId = args.fallbackId.replaceAll(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'task'
+  const segment = sanitizeWorkspaceSegment(args.requestedName ?? '', `workspace-${shortId}`)
+  const branchName = sanitizeBranchName(args.requestedName ?? '', `workspace-${shortId}`)
+  return Array.from({ length: LORE_WORKSPACE_CANDIDATES }, (_, index) => {
+    const suffix = index === 0 ? '' : `-${index + 1}`
+    return { path: path.join(workspaceRoot, segment + suffix), branchName: branchName + suffix }
+  })
 }
 
-/**
- * Materializes the folder a new workspace of a local folder project owns: a Lore working copy for a
- * Lore project while Lore is on, or a plain-folder multi-repo TaskFolder when the folder repo belongs
- * to a local multi-repo Project. Returns null when the workspace owns no folder.
- */
+/** Materializes a Lore project's working copy, or a plain-folder multi-repo TaskFolder for a local multi-repo Project; returns null otherwise. */
 export async function maybeMaterializePlainFolderTaskFolder(args: {
   store: Parameters<typeof resolveProjectPrimaryMembersForWorktree>[0]
   repo: Repo
@@ -136,7 +127,11 @@ export async function maybeMaterializePlainFolderTaskFolder(args: {
   fallbackId: string
 }): Promise<MaterializedFolderTaskFolder | null> {
   if (createsLoreWorkspaces(args.repo, args.settings)) {
-    return createLoreWorkspaceTaskFolder(args)
+    return createLoreWorkspaceTaskFolder(
+      args.repo.path,
+      loreWorkspaceCandidates(args),
+      args.baseBranch
+    )
   }
   if (getRepoExecutionHostId(args.repo) !== LOCAL_EXECUTION_HOST_ID) {
     return null

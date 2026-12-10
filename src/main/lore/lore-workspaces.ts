@@ -1,12 +1,48 @@
+import { mkdir } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../shared/execution-host/execution-host'
+import { isLoreRepo } from '../../shared/repository/repo-kind'
+import type { LoreVcsSettings } from '../../shared/lore/lore-vcs-settings'
 import type { LoreInstanceCandidate } from './lore-instances'
 import { dropLoreProcessClient, getLoreProcessClient } from './lore-process'
 
+/** A Lore working copy the workspace owns; Lore deletes it, never the task folder cleanup. */
+export type LoreWorkspaceTaskFolder = { taskFolderRoot: string; loreRepositoryPath: string }
+
+/** Whether a new workspace of this project gets its own Lore working copy: a local Lore project while Lore is on. */
+export function createsLoreWorkspaces(
+  repo: Parameters<typeof isLoreRepo>[0] & Parameters<typeof getRepoExecutionHostId>[0],
+  settings: LoreVcsSettings
+): boolean {
+  return (
+    isLoreRepo(repo) &&
+    getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID &&
+    settings.experimentalLoreVcs === true
+  )
+}
+
 /** The working copy of a new workspace of the Lore project at `repositoryPath`, at the first free candidate. */
-export function createLoreWorkspaceFolder(
+export async function createLoreWorkspaceTaskFolder(
   repositoryPath: string,
-  candidates: LoreInstanceCandidate[]
-): Promise<LoreInstanceCandidate> {
-  return getLoreProcessClient(repositoryPath).call('createLoreInstance', repositoryPath, candidates)
+  candidates: LoreInstanceCandidate[],
+  baseBranch: string | undefined
+): Promise<LoreWorkspaceTaskFolder> {
+  if (baseBranch) {
+    throw new Error(
+      'A Lore workspace starts at the project’s current revision; it cannot take a base branch'
+    )
+  }
+  // Lore makes the workspace's folder, not the folder that holds it.
+  await mkdir(dirname(candidates[0].path), { recursive: true })
+  const created = await getLoreProcessClient(repositoryPath).call(
+    'createLoreInstance',
+    repositoryPath,
+    candidates
+  )
+  return { taskFolderRoot: created.path, loreRepositoryPath: repositoryPath }
 }
 
 async function assertNoUncommittedChanges(

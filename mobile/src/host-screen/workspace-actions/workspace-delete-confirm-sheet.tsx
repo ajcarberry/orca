@@ -97,14 +97,23 @@ export function WorkspaceDeleteConfirmSheet(props: {
                 'Remove "{{name}}" from Orca? The folder on disk is kept.',
                 { name }
               )
-            : t(
-                'hostScreen.hostScreenOverlays.deleteConfirmMessage',
-                'Delete "{{name}}" ({{branch}})?',
-                {
-                  name,
-                  branch: row.branch
-                }
-              )}
+            : row.branch
+              ? t(
+                  'hostScreen.hostScreenOverlays.deleteConfirmMessage',
+                  'Delete "{{name}}" ({{branch}})?',
+                  {
+                    name,
+                    branch: row.branch
+                  }
+                )
+              : // A Lore workspace's row has no git branch to name.
+                t(
+                  'hostScreen.hostScreenOverlays.deleteConfirmMessageNoBranch',
+                  'Delete "{{name}}"?',
+                  {
+                    name
+                  }
+                )}
         </Text>
         {row.recipeEnvironment ? (
           <Text style={styles.confirmMessage}>

@@ -535,6 +535,7 @@
     "auto.components.sidebar.DeleteWorktreeDialog.4f6750ca7b",
     "auto.components.sidebar.DeleteWorktreeDialog.5cc1a6701c",
     "auto.components.sidebar.DeleteWorktreeDialog.dd3a45bbbd",
+    "auto.components.sidebar.DeleteWorktreeDialog.deleteSingleLoreWorkspace",
     "auto.components.sidebar.DeleteWorktreeDialog.deleteSingleWorktreeAndBranch",
     "auto.components.sidebar.DeleteWorktreeDialog.gitBlocksMainWorktree",
     "auto.components.sidebar.DeleteWorktreeDialog.removeBatchFolder",

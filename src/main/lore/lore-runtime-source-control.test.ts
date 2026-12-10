@@ -43,6 +43,7 @@ let server: LoreTestServer | undefined
 // A mutation's reply, as its git handler answers; a phone reply must carry a result.
 const DONE = { ok: true, result: { ok: true } }
 const REFUSED = { ok: false, error: { message: 'Not supported for Lore projects' } }
+const TURNED_OFF = { ok: false, error: { message: 'Lore support is turned off in Settings' } }
 
 beforeEach(() => {
   sandbox = realpathSync(mkdtempSync(join(tmpdir(), 'orca-lore-runtime-sc-')))
@@ -256,6 +257,17 @@ describe('Runtime git requests for a Lore project, from the phone', () => {
     })
   })
 
+  it('answer the file explorer that nothing is ignored, at the project root and in a workspace', async () => {
+    const { repoId, worktree: root } = await committedProject()
+    const workspace = await createWorkspace(repoId, 'agent')
+
+    for (const worktree of [root, workspace.id]) {
+      expect(await phone('git.checkIgnored', { worktree, paths: ['a.txt', 'build'] })).toEqual(
+        answer([])
+      )
+    }
+  })
+
   it('refuse a force push, a publish and a push target', async () => {
     const { worktree } = await committedProject()
     const refused = {
@@ -325,7 +337,7 @@ describe('Runtime git requests for a Lore project, from the phone', () => {
     expect(await phone('git.status', { worktree })).not.toHaveProperty('result.lore')
   })
 
-  it('refuse every request while Lore is off, at the project root and in a workspace', async () => {
+  it('refuse every request while Lore is off, saying so, at the project root and in a workspace', async () => {
     const { repoId, worktree: root } = await committedProject()
     const workspace = await createWorkspace(repoId, 'agent')
     store.updateSettings({ experimentalLoreVcs: false })
@@ -342,11 +354,11 @@ describe('Runtime git requests for a Lore project, from the phone', () => {
 
     for (const worktree of [root, workspace.id]) {
       for (const [method, params] of requests) {
-        expect(await phone(method, { worktree, ...params })).toMatchObject(REFUSED)
+        expect(await phone(method, { worktree, ...params })).toMatchObject(TURNED_OFF)
       }
       expect(
         await owner('git.switchBranch', { worktree, target: { kind: 'new', name: 'feature' } })
-      ).toMatchObject(REFUSED)
+      ).toMatchObject(TURNED_OFF)
     }
   })
 })

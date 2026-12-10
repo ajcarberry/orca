@@ -5,39 +5,29 @@ import { createBridgeInitFrame } from '../../mobile-web-shell/bridge/protocol/br
 
 export const LORE_WORKTREE = 'repo-lore::/work/game'
 
-// What the runtime refuses for a Lore project (lore-runtime-source-control.ts), and the reads that
-// only git answers: none of them may leave a Lore page.
-const GIT_ONLY = new Set([
-  'git.fetch',
-  'git.fastForward',
-  'git.branchCompare',
-  'git.commitCompare',
-  'git.commitDiff',
-  'git.branchDiff',
-  'git.remoteCommitUrl',
-  'git.checkIgnored',
-  'git.rebaseFromBase',
-  'repo.baseRefDefault',
-  'repo.searchRefs',
-  'worktree.show',
-  'github.repoSlug',
-  'github.prForBranch',
-  'hostedReview.forBranch',
-  'hostedReview.getCreationEligibility'
-])
-
 type Entry = { path: string; status: 'modified' | 'untracked'; area: 'staged' | 'untracked' }
 type Sent = { method: string; params: Record<string, unknown> }
 type Reply = { result: unknown } | { error: { code: string; message: string } }
 
 export type LoreHost = ReturnType<typeof connectedLorePage>
 
-/** A paired page whose shell answers as the desktop runtime answers for a local Lore project. */
-export function connectedLorePage(options: { remote?: LoreRemoteState; entries?: Entry[] } = {}) {
+/**
+ * A paired page whose shell answers as the desktop runtime answers for a local Lore project. Every
+ * request it has no answer for is one the runtime refuses for Lore, and is listed in `refused`.
+ */
+export function connectedLorePage(
+  options: {
+    /** `read-fails`: the runtime answers the remote state's read with an error. */
+    remote?: LoreRemoteState | 'read-fails'
+    entries?: Entry[]
+    connection?: 'connected' | 'disconnected'
+  } = {}
+) {
   const sent: Sent[] = []
   const refused: string[] = []
+  const remoteReadFails = options.remote === 'read-fails'
   const lore = { branchName: 'main', revisionNumber: 3 }
-  let remote: LoreRemoteState = options.remote ?? {
+  let remote: LoreRemoteState = (options.remote !== 'read-fails' && options.remote) || {
     state: 'tracked',
     localAhead: false,
     remoteAhead: false
@@ -47,10 +37,6 @@ export function connectedLorePage(options: { remote?: LoreRemoteState; entries?:
   ]
 
   const answer = (method: string, params: Record<string, unknown>): Reply => {
-    if (GIT_ONLY.has(method)) {
-      refused.push(method)
-      return { error: { code: 'runtime_error', message: 'Not supported for Lore projects' } }
-    }
     switch (method) {
       case 'repo.list':
         return {
@@ -63,12 +49,27 @@ export function connectedLorePage(options: { remote?: LoreRemoteState; entries?:
       case 'git.status':
         return { result: { entries, conflictOperation: 'unknown', lore: { ...lore } } }
       case 'git.upstreamStatus':
+        if (remoteReadFails) {
+          return { error: { code: 'runtime_error', message: 'Lore server unreachable' } }
+        }
         return {
           result: {
             hasUpstream: remote.state === 'tracked',
             ahead: 0,
             behind: 0,
             loreRemoteState: remote
+          }
+        }
+      case 'worktree.show':
+        return { result: { worktree: { id: LORE_WORKTREE, branch: '', diffComments: [] } } }
+      case 'git.diff':
+        return {
+          result: {
+            kind: 'text',
+            originalContent: '',
+            modifiedContent: 'notes\n',
+            originalIsBinary: false,
+            modifiedIsBinary: false
           }
         }
       case 'git.stage':
@@ -119,7 +120,8 @@ export function connectedLorePage(options: { remote?: LoreRemoteState; entries?:
           }
         }
       default:
-        return { error: { code: 'method_not_found', message: `Unknown method ${method}` } }
+        refused.push(method)
+        return { error: { code: 'runtime_error', message: 'Not supported for Lore projects' } }
     }
   }
 
@@ -133,6 +135,10 @@ export function connectedLorePage(options: { remote?: LoreRemoteState; entries?:
       }
       const params = isRecord(frame.params) ? frame.params : {}
       sent.push({ method: frame.method, params })
+      // An offline host answers nothing.
+      if (options.connection === 'disconnected') {
+        return
+      }
       const reply = answer(frame.method, params)
       const payload =
         'result' in reply
@@ -155,7 +161,7 @@ export function connectedLorePage(options: { remote?: LoreRemoteState; entries?:
         sessionId: 'sess-1',
         buildId: 'test-build',
         connection: {
-          state: 'connected',
+          state: options.connection ?? 'connected',
           reconnectAttempt: 0,
           lastConnectedAt: 1,
           lastInboundAt: 1,
@@ -174,7 +180,6 @@ export function connectedLorePage(options: { remote?: LoreRemoteState; entries?:
     client,
     sent,
     refused,
-    isGitOnly: (method: string) => GIT_ONLY.has(method),
     count: (method: string) => sent.filter((request) => request.method === method).length,
     last: (method: string) => sent.findLast((request) => request.method === method)?.params
   }

@@ -8377,12 +8377,20 @@
           "deleteSingleLoreWorkspace": "Deletes this workspace’s folder from disk, with any uncommitted changes. Its Lore branch is kept.",
           "removeBatchLore_one": "Deletes <target>{{count}} workspace</target> and its folder from disk, with any uncommitted changes. Its Lore branch is kept.",
           "removeBatchLore_other": "Deletes <target>{{count}} workspaces</target> and their folders from disk, with any uncommitted changes. Their Lore branches are kept.",
+          "removeBatchLoreGit_one": "Deletes <target>{{count}} workspace</target> from disk, with any uncommitted changes. Lore branches are kept; merged Git branches are deleted.",
+          "removeBatchLoreGit_other": "Deletes <target>{{count}} workspaces</target> from disk, with any uncommitted changes. Lore branches are kept; merged Git branches are deleted.",
+          "removeBatchLoreFolder_one": "Deletes <target>{{count}} workspace</target>. Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
+          "removeBatchLoreFolder_other": "Deletes <target>{{count}} workspaces</target>. Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
           "removeBatchLoreMixed_one": "Deletes <target>{{count}} workspace</target>. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
           "removeBatchLoreMixed_other": "Deletes <target>{{count}} workspaces</target>. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
           "removeWithChildrenLore_one": "Deletes this workspace and {{count}} child from disk, with any uncommitted changes. Lore branches are kept.",
           "removeWithChildrenLore_other": "Deletes this workspace and {{count}} children from disk, with any uncommitted changes. Lore branches are kept.",
-          "removeWithChildrenLoreMixed_one": "Removes this workspace and {{count}} child from Orca. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
-          "removeWithChildrenLoreMixed_other": "Removes this workspace and {{count}} children from Orca. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk."
+          "removeWithChildrenLoreGit_one": "Deletes this workspace and {{count}} child from disk, with any uncommitted changes. Lore branches are kept; merged Git branches are deleted.",
+          "removeWithChildrenLoreGit_other": "Deletes this workspace and {{count}} children from disk, with any uncommitted changes. Lore branches are kept; merged Git branches are deleted.",
+          "removeWithChildrenLoreFolder_one": "Deletes this workspace and {{count}} child. Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
+          "removeWithChildrenLoreFolder_other": "Deletes this workspace and {{count}} children. Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
+          "removeWithChildrenLoreMixed_one": "Deletes this workspace and {{count}} child. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk.",
+          "removeWithChildrenLoreMixed_other": "Deletes this workspace and {{count}} children. Git worktrees and Lore workspaces are deleted from disk with any uncommitted changes; other folder workspaces stay on disk."
         },
         "DeleteWorktreeDirtyChangeHint": {
           "showLoadedPaths": "Show loaded paths",

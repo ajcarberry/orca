@@ -8,7 +8,7 @@ import { OrcaRuntimeWithGroupFolderSetup } from './runtime-group-folder-setup-ho
 import type { RuntimeManagedWorktreeCreateArgs } from './runtime-managed-worktree-create-types'
 import type { CreateWorktreeResult } from '../../../../shared/worktree/create-types'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
-import { createsLoreWorkspaces } from '../../../../shared/lore/lore-workspace'
+import { createsLoreWorkspaces } from '../../../lore/lore-workspaces'
 import { ExecutionHostNotDispatchableError } from '../../../providers/execution-host-provider-dispatch'
 import { SshHostNotServedError } from '../../../providers/ssh-host-not-served-error'
 import type { PreparationRearmHolder } from '../../../workspaces/creation/preparation/worktree-create-preparation'
@@ -133,8 +133,6 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
       return createRuntimeFolderWorktree({
         request: botOwner ? { ...args, botOwner } : args,
         repo,
-        recordLineage:
-          loreLineage && ((worktree) => this.recordCreatedWorktreeLineage(worktree, loreLineage)),
         startup: effectiveStartup,
         startupFollowup: effectiveStartupFollowup,
         startupLaunchRuntime,
@@ -152,7 +150,9 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
           setup: {
             runtimeTarget: () => this.getLocalGitExecutionOptionArgs(repo)[0],
             shouldUseSetupRunner: this.canUseSetupRunner(effectiveStartup)
-          }
+          },
+          recordLineage:
+            loreLineage && ((worktree) => this.recordCreatedWorktreeLineage(worktree, loreLineage))
         }
       })
     }

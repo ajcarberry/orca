@@ -57,6 +57,7 @@ test('@golden creates a Lore workspace, commits in it, and switches back', async
   orcaPage,
   registerPostElectronShutdownCleanup
 }, testInfo) => {
+  // Seeds a Lore shared store, makes a second Lore working copy and commits in it through the desktop.
   test.setTimeout(240_000)
   const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'orca-e2e-lore-workspace-')))
   registerPostElectronShutdownCleanup(async () =>

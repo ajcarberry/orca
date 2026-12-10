@@ -5,11 +5,7 @@ import { isLoreRequest, loreHandlerFor } from './lore-source-control-answers'
 
 const GIT_METHOD_PREFIX = 'git.'
 
-/**
- * A runtime git method Lore answers, given its already-parsed params, for a local Lore project's
- * working copy (its root or a workspace's own folder) while Lore is on. Any other target runs the
- * method's own handler, whose git route refuses a Lore project.
- */
+/** A runtime git method Lore answers for a local Lore working copy while Lore is on; any other target runs its git handler, which refuses Lore. */
 function answeredByLore(method: RpcMethod): RpcMethod {
   const answer = method.name.startsWith(GIT_METHOD_PREFIX)
     ? loreHandlerFor(method.name.slice(GIT_METHOD_PREFIX.length))

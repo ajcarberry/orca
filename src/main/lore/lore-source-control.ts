@@ -23,10 +23,15 @@ type RepoCatalog = Pick<
   getRepos(): Repo[]
 }
 
+type LoreSettings = { getSettings(): Pick<GlobalSettings, 'experimentalLoreVcs'> }
+
 type LoreSourceControl = {
-  store: RepoCatalog & { getSettings(): Pick<GlobalSettings, 'experimentalLoreVcs'> }
+  store: RepoCatalog & LoreSettings
   lore: (repositoryPath: string) => LoreProcessClient
 }
+
+const LORE_TURNED_OFF = 'Lore support is turned off in Settings'
+const NOT_SUPPORTED_FOR_LORE = 'Not supported for Lore projects'
 
 async function canonicalPath(path: string): Promise<string> {
   return realpath(path).catch(() => resolve(path))
@@ -75,9 +80,14 @@ export function findLocalLoreProject(
 }
 
 /** Git commands are never run for a Lore project; the runtime's git requests call this before they route. */
-export async function refuseLoreProject(store: RepoCatalog, worktreePath: string): Promise<void> {
+export async function refuseLoreProject(
+  store: RepoCatalog & LoreSettings,
+  worktreePath: string
+): Promise<void> {
   if (await findLoreProject(store, { worktreePath })) {
-    throw new Error('Not supported for Lore projects')
+    throw new Error(
+      store.getSettings().experimentalLoreVcs === true ? NOT_SUPPORTED_FOR_LORE : LORE_TURNED_OFF
+    )
   }
 }
 
@@ -102,11 +112,11 @@ export function withLoreSourceControl(
           return listener(event, ...args)
         }
         if (store.getSettings().experimentalLoreVcs !== true) {
-          throw new Error('Lore support is turned off in Settings')
+          throw new Error(LORE_TURNED_OFF)
         }
         const handler = loreHandlerFor(channel.slice('git:'.length))
         if (!handler) {
-          throw new Error('Not supported for Lore projects')
+          throw new Error(NOT_SUPPORTED_FOR_LORE)
         }
         // The desktop's own window reads its diffs in full.
         return handler(lore(repositoryPath), repositoryPath, request, {})

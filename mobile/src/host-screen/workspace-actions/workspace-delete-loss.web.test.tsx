@@ -37,7 +37,7 @@ const LORE_WORKSPACE: Worktree = {
   linkedPR: null
 }
 
-it('warns once about each uncommitted change of a Lore workspace', async () => {
+it('asks about a Lore workspace by name and warns once about each uncommitted change', async () => {
   const host = connectedLorePage({
     entries: [
       { path: 'notes.txt', status: 'untracked', area: 'untracked' },
@@ -67,6 +67,9 @@ it('warns once about each uncommitted change of a Lore workspace', async () => {
     })
   }
 
+  // Its row names no branch, so the question names none either.
+  expect(container.textContent).toContain('Delete "phone-lore"?')
+  expect(container.textContent).not.toContain('()')
   // Lore's at-risk count is these same changes, so it is not added as ignored files.
   expect(container.textContent).toContain('2 uncommitted changes will be lost')
   expect(container.textContent).not.toContain('ignored files')

@@ -61,6 +61,10 @@ type RuntimeFolderWorktreeCreateDeps = {
   ) => void
   /** Absent where this host can't run the folder's setup script. */
   setup?: RuntimeFolderWorktreeSetupDeps
+  /** Links the saved workspace to its parent; only a Lore workspace is linked. */
+  recordLineage?: (
+    worktree: ReturnType<typeof mergeRuntimeFolderWorkspace>
+  ) => FolderWorkspaceLineage
 }
 
 export async function createRuntimeFolderWorktree(args: {
@@ -74,10 +78,6 @@ export async function createRuntimeFolderWorktree(args: {
   promisedAgentChat?: boolean
   onWorkspaceCreated?: (worktreeId: string) => void
   draftPaste?: WorktreeStartupDraftPaste
-  /** Links the saved workspace to its parent; only a Lore workspace is linked. */
-  recordLineage?: (
-    worktree: ReturnType<typeof mergeRuntimeFolderWorkspace>
-  ) => FolderWorkspaceLineage
   deps: RuntimeFolderWorktreeCreateDeps
 }): Promise<CreateWorktreeResult> {
   const { request, repo, deps } = args
@@ -163,7 +163,7 @@ export async function createRuntimeFolderWorktree(args: {
   )
   args.onWorkspaceCreated?.(worktreeId)
   const worktree = mergeRuntimeFolderWorkspace(repo, worktreeId, meta)
-  const recorded = args.recordLineage?.(worktree)
+  const recorded = deps.recordLineage?.(worktree)
   deps.invalidateResolvedWorktrees()
   deps.notifyWorktreesChanged(repo.id)
   deps.emitCreated({

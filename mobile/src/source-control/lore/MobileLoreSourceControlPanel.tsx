@@ -27,11 +27,7 @@ import { buildMobileLoreSourceControlMenu } from './mobile-lore-source-control-a
 
 const COMPOSER: MobileNextStepBarView = { kind: 'composer' }
 
-/**
- * Source Control for a Lore checkout: its changes, Commit, Push and Sync, its branches and its
- * newest revisions. Lore has no base to compare with and no hosted review, so none of git's branch,
- * review or remote reads are mounted here.
- */
+/** Source Control for a Lore checkout: changes, Commit, Push, Sync, branches and history, and none of git's compare, review or remote reads. */
 export function MobileLoreSourceControlPanel({
   hostId,
   worktreeId,

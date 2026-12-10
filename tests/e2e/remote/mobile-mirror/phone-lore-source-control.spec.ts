@@ -38,6 +38,7 @@ test('the paired phone reads, stages and commits a Lore project, and makes a wor
   orcaPage,
   registerPostElectronShutdownCleanup
 }) => {
+  // Seeds a Lore shared store, pairs a phone and makes a second Lore working copy, each one a slow step.
   test.setTimeout(180_000)
   const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'orca-e2e-phone-lore-')))
   registerPostElectronShutdownCleanup(async () =>

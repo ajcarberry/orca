@@ -1,4 +1,4 @@
-import { createsLoreWorkspaces } from '../../../../../../../../shared/lore/lore-workspace'
+import { createsLoreWorkspaces } from '../../../../../../../lore/lore-workspaces'
 import { isFolderRepo } from '../../../../../../../../shared/repository/repo-kind'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'

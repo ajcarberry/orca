@@ -41,6 +41,8 @@ export type PrSidebarControllerInput = {
   headSha: string | null
   /** What the screen always shows; other parts load when asked for. */
   demand?: 'summary' | 'details'
+  /** False while the project may not be git (a Lore one has no pull requests): nothing is read. */
+  git?: boolean
 }
 
 export type PrSidebarLoadOptions = {
@@ -90,11 +92,10 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
   const [showPRSidebar, setShowPRSidebar] = useState(false)
 
   // Detached HEAD still needs repo eligibility, so the probe does not wait for a branch.
-  const slugQuery = useHostQuery(githubRepoSlugQuery, host, target, NO_INPUT, {
-    enabled: worktreeId !== ''
-  })
-  const isGithubRepo = slugQuery.data === true
-  const probeLoaded = slugQuery.data !== undefined || readFailed(slugQuery)
+  const probing = worktreeId !== '' && input.git !== false
+  const slugQuery = useHostQuery(githubRepoSlugQuery, host, target, NO_INPUT, { enabled: probing })
+  const isGithubRepo = probing && slugQuery.data === true
+  const probeLoaded = !probing || slugQuery.data !== undefined || readFailed(slugQuery)
 
   const branchInput = useMemo(() => (branch ? { branch, head: headSha } : null), [branch, headSha])
   const reviewQuery = useHostQuery(prBranchReviewQuery, host, target, branchInput ?? NO_BRANCH, {

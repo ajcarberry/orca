@@ -92,16 +92,16 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
     branchCompare: !lore
   })
   const { screenState, branchCompareState, mountedRef, setRootRef, loadStatus, settings } = loaders
-  const aiEnabled = useMobileSourceControlAiEnabled({
-    hostId,
-    client,
-    connState,
-    worktreeId,
-    executionHost,
-    hostEnabled: settings.sourceControlAiEnabled
-  })
   // The runtime does not write commit messages for a Lore checkout.
-  const commitMessageAiEnabled = aiEnabled && !lore
+  const commitMessageAiEnabled =
+    useMobileSourceControlAiEnabled({
+      hostId,
+      client,
+      connState,
+      worktreeId,
+      executionHost,
+      hostEnabled: settings.sourceControlAiEnabled
+    }) && !lore
 
   const { router, openDiffForFile } = useMobileSourceControlOpeners({ hostId, worktreeId, name })
 

@@ -51,6 +51,8 @@ type ControllerInput = {
   onOpenSession: () => void
   /** Null on the page, where the shell owns the connection. */
   onReconnect: ((hostId: string) => void | Promise<void>) | null
+  /** A Lore checkout: no branch compare or pull request; null until the project's kind is known. */
+  lore: boolean | null
 }
 
 export function useMobileDiffReviewController(input: ControllerInput) {
@@ -69,7 +71,8 @@ export function useMobileDiffReviewController(input: ControllerInput) {
     commitOid,
     initialLine = null,
     onOpenSession,
-    onReconnect
+    onReconnect,
+    lore
   } = input
   const filter = initialFilter
   const [pendingLine, setPendingLine] = useState<number | null>(initialLine)
@@ -93,7 +96,8 @@ export function useMobileDiffReviewController(input: ControllerInput) {
       worktreeId,
       commitOid,
       filter,
-      setActionError
+      setActionError,
+      lore
     })
 
   // Use git.status for PR head identity; branchCompare’s base ref is not the head.
@@ -108,7 +112,8 @@ export function useMobileDiffReviewController(input: ControllerInput) {
     connState,
     worktreeId,
     branch: prSidebarBranch,
-    headSha: prSidebarHeadSha
+    headSha: prSidebarHeadSha,
+    git: lore === false
   })
 
   const { github, applyViewed, setRemoteViewed, commentOnGitHub } = useMobileDiffReviewGitHub({

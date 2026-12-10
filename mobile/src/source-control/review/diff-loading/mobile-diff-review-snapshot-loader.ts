@@ -26,6 +26,8 @@ export type MobileDiffReviewSnapshotInput = {
   // Compare against the same base the Changes list just showed.
   compareAgainstUpstream: boolean
   cacheBranchCompare?: MobileBranchCompareCache
+  // A Lore checkout has no base to compare with, so its review lists only the worktree's changes.
+  lore?: boolean
 }
 
 // The worktree's changes and notes settle `snapshot`; the branch compare settles apart so a worktree file need not wait for it.
@@ -38,16 +40,18 @@ export function startMobileDiffReviewSnapshot(
   const worktreeShow = reviewWorktreeMetadataRead.request(client, { worktree: `id:${worktreeId}` })
   const status = input.status
   // The compare base waits for status only when it is the branch's upstream.
-  const compareTarget: Promise<MobileBranchCompareTarget | null> = input.compareAgainstUpstream
-    ? status.then((read) =>
-        read.kind === 'ready'
-          ? {
-              compareAgainstUpstream: true,
-              upstreamName: read.status.upstreamStatus?.upstreamName
-            }
-          : null
-      )
-    : Promise.resolve({ compareAgainstUpstream: false })
+  const compareTarget: Promise<MobileBranchCompareTarget | null> = input.lore
+    ? Promise.resolve(null)
+    : input.compareAgainstUpstream
+      ? status.then((read) =>
+          read.kind === 'ready'
+            ? {
+                compareAgainstUpstream: true,
+                upstreamName: read.status.upstreamStatus?.upstreamName
+              }
+            : null
+        )
+      : Promise.resolve({ compareAgainstUpstream: false })
   const branch = compareTarget.then(
     (compare): Promise<BranchCompareLoadResult> | BranchCompareLoadResult =>
       compare

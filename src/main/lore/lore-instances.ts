@@ -127,11 +127,7 @@ export async function countLoreInstanceChanges(
   return (await readLoreStatus(instancePath)).files.length
 }
 
-/**
- * Removes a working copy the repository at `rootPath` lists at `instancePath`, with its folder and
- * whatever is uncommitted in it; one whose folder is already gone is only forgotten. The repository
- * itself, and a folder it does not list, are left alone.
- */
+/** Deletes a working copy `rootPath` lists at `instancePath` with all in it, or forgets one whose folder is gone; never the repository or an unlisted folder. */
 export async function deleteLoreInstance(rootPath: string, instancePath: string): Promise<void> {
   if (!(await isOtherInstance(rootPath, instancePath))) {
     return
