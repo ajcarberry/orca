@@ -65,22 +65,28 @@ export type LoreTestRepository = {
 }
 
 /**
- * A repository that keeps its store inside its own `.lore`: offline by default, on a server when
- * given a URL. `clone` takes an existing repository from that URL.
+ * A repository that keeps its store inside its own `.lore`, or in the shared store under the
+ * throwaway home with `sharedStore`: offline by default, on a server when given a URL. `clone`
+ * takes an existing repository from that URL.
  */
-export async function createLoreTestRepository(remote?: {
-  url: string
+export async function createLoreTestRepository(options?: {
+  url?: string
   clone?: boolean
+  sharedStore?: boolean
 }): Promise<LoreTestRepository> {
   const lore = await loadLore()
   const path = realpathSync(mkdtempSync(join(tmpdir(), 'orca-lore-repo-')))
   testFolders.push(path)
   const globals = { repositoryPath: path, workingDirectory: path }
-  const store = { useSharedStore: LoreSharedStoreMode.DISABLED }
-  if (remote?.clone) {
-    await lore.repositoryClone(globals, { repositoryUrl: remote.url, ...store }).collectAsync()
-  } else if (remote) {
-    await lore.repositoryCreate(globals, { repositoryUrl: remote.url, ...store }).collectAsync()
+  const store = {
+    useSharedStore: options?.sharedStore
+      ? LoreSharedStoreMode.ENABLED
+      : LoreSharedStoreMode.DISABLED
+  }
+  if (options?.url && options.clone) {
+    await lore.repositoryClone(globals, { repositoryUrl: options.url, ...store }).collectAsync()
+  } else if (options?.url) {
+    await lore.repositoryCreate(globals, { repositoryUrl: options.url, ...store }).collectAsync()
   } else {
     await lore
       .repositoryCreate(
