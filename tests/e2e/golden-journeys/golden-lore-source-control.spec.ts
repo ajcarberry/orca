@@ -78,4 +78,45 @@ test('@golden stages and commits a file in a Lore project through Source Control
     })
     .toEqual({ revisionNumber: 2, message: 'test: golden lore loop', changedFiles: 0 })
   await expect(orcaPage.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0)
+
+  // Lore's branch, revision and remote state sit where git shows its branch.
+  await expect(orcaPage.getByTestId('source-control-branch-context')).toContainText('main')
+  await expect(orcaPage.getByTestId('source-control-lore-revision')).toHaveText('r2', {
+    timeout: 10_000
+  })
+  await expect(orcaPage.getByTestId('source-control-lore-remote-state')).toHaveText('No remote', {
+    timeout: 20_000
+  })
+
+  await orcaPage.getByTestId('source-control-change-scope-trigger').click()
+  const historyMenu = orcaPage.getByTestId('source-control-change-scope-menu')
+  await expect(historyMenu).toContainText('test: golden lore loop', { timeout: 10_000 })
+  await expect(historyMenu).toContainText('r2')
+  // Revisions are listed, not picked: Lore answers no commit diff, and has no Git Graph.
+  await expect(historyMenu.getByRole('menuitemradio', { name: /golden lore loop/ })).toHaveCount(0)
+  await expect(historyMenu.getByText('Older history in Git Graph')).toHaveCount(0)
+  const historyScreenshotPath = testInfo.outputPath('lore-source-control-history.png')
+  await orcaPage.screenshot({ path: historyScreenshotPath })
+  await testInfo.attach('lore-source-control-history', {
+    path: historyScreenshotPath,
+    contentType: 'image/png'
+  })
+  await orcaPage.keyboard.press('Escape')
+  await expect(historyMenu).toHaveCount(0)
+
+  await orcaPage.getByRole('button', { name: 'More commit and remote actions' }).click()
+  const commitMenu = orcaPage.getByRole('menu')
+  await expect(commitMenu.getByRole('menuitem', { name: /^Push/ })).toBeVisible()
+  await expect(commitMenu.getByRole('menuitem', { name: /^Sync/ })).toBeVisible()
+  await expect(commitMenu.getByRole('menuitem', { name: /Fetch|Publish|Force/ })).toHaveCount(0)
+  await orcaPage.keyboard.press('Escape')
+  await expect(commitMenu).toHaveCount(0)
+
+  await orcaPage.getByRole('button', { name: 'Switch branch: main' }).click()
+  await orcaPage.getByPlaceholder('Search branches').fill('feature')
+  await orcaPage.getByRole('option', { name: 'Create branch feature from main' }).click()
+  await expect(orcaPage.getByRole('button', { name: 'Switch branch: feature' })).toBeVisible({
+    timeout: 20_000
+  })
+  await expect(orcaPage.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0)
 })
