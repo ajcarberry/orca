@@ -29,6 +29,11 @@ import {
   assertCompanionMembersCleanForRemoval,
   cleanupCompanionMembersForWorktree
 } from '../../../runtime/workspaces/task-folder/project-worktree-companion-cleanup'
+import { isLoreWorkspace } from '../../../../shared/lore/lore-workspace'
+import {
+  assertLoreWorkspaceCleanForRemoval,
+  deleteLoreWorkspaceFolder
+} from '../../../lore/lore-workspaces'
 
 export async function removeFolderWorkspace(
   context: WorktreeIpcContext,
@@ -43,7 +48,9 @@ export async function removeFolderWorkspace(
   }
   const existingMeta =
     readWorktreeMetaForRepo(store, args.worktreeId, repo) ?? store.getWorktreeMeta(args.worktreeId)
-  if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
+  if (isLoreWorkspace(repo, existingMeta)) {
+    await assertLoreWorkspaceCleanForRemoval(existingMeta.taskFolderRoot, args.force)
+  } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
     await assertCompanionMembersCleanForRemoval({
       members: existingMeta.taskFolderMembers,
       anchorCheckoutPath: '',
@@ -93,7 +100,9 @@ export async function removeFolderWorkspace(
         console.warn(`[worktree-teardown] failed for ${args.worktreeId}:`, err)
       })
     })
-    if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
+    if (isLoreWorkspace(repo, existingMeta)) {
+      await deleteLoreWorkspaceFolder(repo.path, existingMeta.taskFolderRoot)
+    } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
       await cleanupCompanionMembersForWorktree({
         taskFolderRoot: existingMeta.taskFolderRoot,
         members: existingMeta.taskFolderMembers,

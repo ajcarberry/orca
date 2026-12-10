@@ -2,6 +2,7 @@ import { createLoreBranch, listLoreBranches, switchLoreBranch } from './lore-bra
 import { commitLoreStaged } from './lore-commit'
 import { readLoreFileDiff } from './lore-file-diff'
 import { readLoreHistory } from './lore-history'
+import { countLoreInstanceChanges, createLoreInstance, deleteLoreInstance } from './lore-instances'
 import { readLoreRemoteState } from './lore-remote-state'
 import { pushLoreBranch, syncLoreRepository } from './lore-remote-sync'
 import { discardLorePaths, stageLorePaths, stageLoreScope, unstageLorePaths } from './lore-staging'
@@ -22,7 +23,10 @@ export const LORE_OPERATIONS = {
   switchLoreBranch,
   readLoreHistory,
   pushLoreBranch,
-  syncLoreRepository
+  syncLoreRepository,
+  createLoreInstance,
+  countLoreInstanceChanges,
+  deleteLoreInstance
 }
 
 export type LoreOperations = typeof LORE_OPERATIONS

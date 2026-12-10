@@ -165,6 +165,8 @@ describe('Lore instances', () => {
     rmSync(path, { recursive: true, force: true })
 
     await deleteLoreInstance(source.path, path)
+    // Asked again once Lore has forgotten it, there is nothing left to do.
+    await deleteLoreInstance(source.path, path)
 
     await expect(
       createLoreInstance(source.path, [{ path, branchName: 'agent-again' }])

@@ -6,6 +6,9 @@ import {
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../shared/repository/repo-types'
+import { isLoreRepo } from '../../../../shared/repository/repo-kind'
+import type { LoreVcsSettings } from '../../../../shared/lore/lore-vcs-settings'
+import { createLoreWorkspaceFolder, deleteLoreWorkspaceFolder } from '../../../lore/lore-workspaces'
 import {
   computeWorkspaceRoot,
   getWorktreePathSettings
@@ -17,6 +20,15 @@ import { materializePlainFolderTaskFolder } from './plain-folder-task-folder'
 import { cleanupCompanionMembersForWorktree } from './project-worktree-companion-cleanup'
 
 type WorktreePathSettingsInput = Parameters<typeof getWorktreePathSettings>[1]
+
+type PlainFolderTaskFolder = {
+  taskFolderId: string
+  taskFolderRoot: string
+  members: TaskFolderMemberCheckout[]
+}
+/** A Lore working copy the workspace owns; Lore deletes it, never the task folder cleanup. */
+type LoreWorkspaceTaskFolder = { taskFolderRoot: string; loreRepositoryPath: string }
+export type MaterializedFolderTaskFolder = PlainFolderTaskFolder | LoreWorkspaceTaskFolder
 
 function sanitizeWorkspaceSegment(raw: string, fallback: string): string {
   const cleaned = foldLatinAccents(raw)
@@ -39,62 +51,95 @@ function sanitizeBranchName(raw: string, fallback: string): string {
   return cleaned || fallback
 }
 
-/** Computes a unique TaskFolder root path under the configured workspace root for a plain-folder project. */
-export async function resolvePlainFolderTaskRootPath(args: {
+type TaskRootNameArgs = {
   repo: Repo
   settings: WorktreePathSettingsInput
   requestedName?: string
   fallbackId: string
-}): Promise<{ taskRootPath: string; branchName: string }> {
+}
+
+// A taken name gets `-2`, `-3`, … after it.
+const MAX_TASK_ROOT_SUFFIX = 10_000
+
+/** The workspace root and the first task root name for a new workspace of a plain-folder project. */
+function taskRootNaming(args: TaskRootNameArgs): {
+  workspaceRoot: string
+  candidate: (suffix?: number) => { path: string; branchName: string }
+} {
   const pathSettings = getWorktreePathSettings(args.repo, args.settings)
   const workspaceRoot = computeWorkspaceRoot(args.repo.path, pathSettings)
   const shortId = args.fallbackId.replaceAll(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'task'
   const baseSegment = sanitizeWorkspaceSegment(args.requestedName ?? '', `workspace-${shortId}`)
   const baseBranchName = sanitizeBranchName(args.requestedName ?? '', `workspace-${shortId}`)
+  return {
+    workspaceRoot,
+    candidate: (suffix) => ({
+      path: path.join(workspaceRoot, suffix ? `${baseSegment}-${suffix}` : baseSegment),
+      branchName: suffix ? `${baseBranchName}-${suffix}` : baseBranchName
+    })
+  }
+}
 
+/** Computes a unique TaskFolder root path under the configured workspace root for a plain-folder project. */
+export async function resolvePlainFolderTaskRootPath(
+  args: TaskRootNameArgs
+): Promise<{ taskRootPath: string; branchName: string }> {
+  const { workspaceRoot, candidate } = taskRootNaming(args)
   await fs.mkdir(workspaceRoot, { recursive: true })
-  let candidate = path.join(workspaceRoot, baseSegment)
-  let branchName = baseBranchName
-  let suffix = 2
-  while (true) {
+  for (let suffix = 1; ; suffix += 1) {
+    const { path: taskRootPath, branchName } = candidate(suffix === 1 ? undefined : suffix)
     try {
       // Exclusive mkdir atomically claims the directory so concurrent creates cannot share a root.
-      await fs.mkdir(candidate)
-      return { taskRootPath: candidate, branchName }
+      await fs.mkdir(taskRootPath)
+      return { taskRootPath, branchName }
     } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        error.code === 'EEXIST' &&
-        suffix < 10_000
-      ) {
-        candidate = path.join(workspaceRoot, `${baseSegment}-${suffix}`)
-        branchName = `${baseBranchName}-${suffix}`
-        suffix += 1
-        continue
+      const taken = error && typeof error === 'object' && 'code' in error && error.code === 'EEXIST'
+      if (!taken || suffix + 1 >= MAX_TASK_ROOT_SUFFIX) {
+        throw error
       }
-      throw error
     }
   }
 }
 
-/** Materializes a plain-folder multi-repo TaskFolder when the folder repo belongs to a local multi-repo Project; returns null otherwise. */
+// Lore claims the folder and the branch itself, so its candidates are only names; a few suffice.
+const LORE_WORKSPACE_CANDIDATES = 100
+
+async function createLoreWorkspaceTaskFolder(
+  args: TaskRootNameArgs & { baseBranch?: string }
+): Promise<LoreWorkspaceTaskFolder> {
+  if (args.baseBranch) {
+    throw new Error(
+      'A Lore workspace starts at the project’s current revision; it cannot take a base branch'
+    )
+  }
+  const { workspaceRoot, candidate } = taskRootNaming(args)
+  await fs.mkdir(workspaceRoot, { recursive: true })
+  const candidates = Array.from({ length: LORE_WORKSPACE_CANDIDATES }, (_, index) =>
+    candidate(index === 0 ? undefined : index + 1)
+  )
+  const created = await createLoreWorkspaceFolder(args.repo.path, candidates)
+  return { taskFolderRoot: created.path, loreRepositoryPath: args.repo.path }
+}
+
+/**
+ * Materializes the folder a new workspace of a local folder project owns: a Lore working copy for a
+ * Lore project while Lore is on, or a plain-folder multi-repo TaskFolder when the folder repo belongs
+ * to a local multi-repo Project. Returns null when the workspace owns no folder.
+ */
 export async function maybeMaterializePlainFolderTaskFolder(args: {
   store: Parameters<typeof resolveProjectPrimaryMembersForWorktree>[0]
   repo: Repo
-  settings: WorktreePathSettingsInput
+  settings: WorktreePathSettingsInput & LoreVcsSettings
   requestedName?: string
   baseBranch?: string
   memberBaseBranches?: Record<string, string>
   fallbackId: string
-}): Promise<{
-  taskFolderId: string
-  taskFolderRoot: string
-  members: TaskFolderMemberCheckout[]
-} | null> {
+}): Promise<MaterializedFolderTaskFolder | null> {
   if (getRepoExecutionHostId(args.repo) !== LOCAL_EXECUTION_HOST_ID) {
     return null
+  }
+  if (isLoreRepo(args.repo) && args.settings.experimentalLoreVcs === true) {
+    return createLoreWorkspaceTaskFolder(args)
   }
   const plan = resolveProjectPrimaryMembersForWorktree(args.store, args.repo)
   if (!plan) {
@@ -116,11 +161,7 @@ export async function maybeMaterializePlainFolderTaskFolder(args: {
 }
 
 export function taskFolderMetaFields(
-  materialized: {
-    taskFolderId: string
-    taskFolderRoot: string
-    members: TaskFolderMemberCheckout[]
-  } | null,
+  materialized: MaterializedFolderTaskFolder | null,
   preferredDisplayName?: string
 ): Partial<{
   taskFolderId: string
@@ -132,25 +173,34 @@ export function taskFolderMetaFields(
     preferredDisplayName || (materialized ? path.basename(materialized.taskFolderRoot) : '')
   return {
     ...(preferredDisplayName !== undefined ? { displayName } : {}),
-    ...(materialized
+    ...(materialized && 'members' in materialized
       ? {
           taskFolderId: materialized.taskFolderId,
           taskFolderRoot: materialized.taskFolderRoot,
           taskFolderMembers: materialized.members
         }
+      : {}),
+    // A Lore workspace stores no members: task folder cleanup would take even an empty list as its own.
+    ...(materialized && !('members' in materialized)
+      ? { taskFolderRoot: materialized.taskFolderRoot }
       : {})
   }
 }
 
-/** Runs `persist` and rolls back a materialized plain-folder TaskFolder if persistence throws. */
+/** Runs `persist` and rolls back a materialized folder if persistence throws. */
 export async function persistWithTaskFolderRollback<T>(
-  materialized: { taskFolderRoot: string; members: TaskFolderMemberCheckout[] } | null,
+  materialized: MaterializedFolderTaskFolder | null,
   persist: () => T
 ): Promise<T> {
   try {
     return persist()
   } catch (error) {
-    if (materialized) {
+    if (materialized && !('members' in materialized)) {
+      await deleteLoreWorkspaceFolder(
+        materialized.loreRepositoryPath,
+        materialized.taskFolderRoot
+      ).catch(() => undefined)
+    } else if (materialized) {
       await cleanupCompanionMembersForWorktree({
         taskFolderRoot: materialized.taskFolderRoot,
         members: materialized.members,

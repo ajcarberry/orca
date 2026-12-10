@@ -131,6 +131,7 @@ export abstract class OrcaRuntimeWithRemoveManagedWorktree extends RuntimeWorksp
           removalHostId,
           repo,
           force,
+          deleteBranch: options.deleteBranch,
           archive: { runHooks, allowFailedArchiveHook }
         })
         if (orphanOrFolderResult) {

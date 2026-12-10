@@ -22,6 +22,12 @@ import {
   assertCompanionMembersCleanForRemoval,
   cleanupCompanionMembersForWorktree
 } from '../task-folder/project-worktree-companion-cleanup'
+import { isLoreWorkspace } from '../../../../shared/lore/lore-workspace'
+import {
+  assertLoreWorkspaceCleanForRemoval,
+  deleteLoreWorkspaceFolder,
+  LORE_BRANCH_KEPT_WARNING
+} from '../../../lore/lore-workspaces'
 import { invalidateAuthorizedRootsCache } from '../../../ipc/worktrees/removal/registered-worktree-roots-cache'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 import { getRuntimeFolderWorkspaceRootId } from '../catalog/runtime-folder-workspace'
@@ -52,6 +58,7 @@ export async function removeOrphanOrFolderWorktree({
   removalHostId,
   repo,
   force = false,
+  deleteBranch,
   archive
 }: {
   runtime: WorkspaceRegistrationRemovalRuntime
@@ -61,6 +68,7 @@ export async function removeOrphanOrFolderWorktree({
   removalHostId?: ExecutionHostId
   repo?: Repo
   force?: boolean
+  deleteBranch?: boolean
   /** Same opt-in as worktree removal: archive runs only when the caller asked for hooks. */
   archive: { runHooks: boolean; allowFailedArchiveHook: boolean }
 }): Promise<(RemoveWorktreeResult & { warning?: string }) | undefined> {
@@ -133,7 +141,9 @@ export async function removeOrphanOrFolderWorktree({
   const existingMeta =
     readWorktreeMetaForRepo(store, removalTarget.id, repo) ??
     store.getWorktreeMeta(removalTarget.id)
-  if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
+  if (isLoreWorkspace(repo, existingMeta)) {
+    await assertLoreWorkspaceCleanForRemoval(existingMeta.taskFolderRoot, force)
+  } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
     await assertCompanionMembersCleanForRemoval({
       members: existingMeta.taskFolderMembers,
       anchorCheckoutPath: '',
@@ -171,7 +181,9 @@ export async function removeOrphanOrFolderWorktree({
       removalTarget.id,
       folderConnectionId
     )
-    if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
+    if (isLoreWorkspace(repo, existingMeta)) {
+      await deleteLoreWorkspaceFolder(repo.path, existingMeta.taskFolderRoot)
+    } else if (existingMeta?.taskFolderRoot && existingMeta.taskFolderMembers) {
       await cleanupCompanionMembersForWorktree({
         taskFolderRoot: existingMeta.taskFolderRoot,
         members: existingMeta.taskFolderMembers,
@@ -185,15 +197,16 @@ export async function removeOrphanOrFolderWorktree({
     runtime.preservedBranchCleanup.delete(removalTarget.id, cleanupHostId)
     runtime.invalidateResolvedWorktreeCache()
     runtime.notifyWorktreesChanged(repo.id)
+    const warnings = [
+      ...(archiveSkipped
+        ? ['orca.yaml archive hook skipped for this folder workspace; pass --run-hooks to run it.']
+        : []),
+      ...(deleteBranch && isLoreWorkspace(repo, existingMeta) ? [LORE_BRANCH_KEPT_WARNING] : [])
+    ]
     return {
       ...(archiveHookOverride ? { archiveHookOverride } : {}),
-      ...(archiveSkipped
-        ? {
-            archiveHookSkipped: { reason: 'skipped' as const },
-            warning:
-              'orca.yaml archive hook skipped for this folder workspace; pass --run-hooks to run it.'
-          }
-        : {})
+      ...(archiveSkipped ? { archiveHookSkipped: { reason: 'skipped' as const } } : {}),
+      ...(warnings.length > 0 ? { warning: warnings.join(' ') } : {})
     }
   } finally {
     await gate.finish(false)

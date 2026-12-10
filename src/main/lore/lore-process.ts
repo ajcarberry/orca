@@ -24,3 +24,9 @@ export function getLoreProcessClient(repositoryPath: string): LoreProcessClient 
   }
   return client
 }
+
+/** Ends the Lore process of a working copy that is going away, so it holds nothing open in it. */
+export function dropLoreProcessClient(repositoryPath: string): void {
+  clients.get(repositoryPath)?.dispose()
+  clients.delete(repositoryPath)
+}

@@ -10,7 +10,12 @@ import { isLoreRepo } from '../../shared/repository/repo-kind'
 import type { LoreRemoteState } from '../../shared/lore/lore-remote-state'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import { isLoreWorkspace } from '../../shared/lore/lore-workspace'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
+import {
+  readAllWorktreeMetaForRepo,
+  type HostQualifiedWorktreeMetaStore
+} from '../persistence/host-qualified-worktree-meta'
 import {
   toGitDiffResult,
   toGitHistoryResult,
@@ -20,7 +25,12 @@ import {
 import type { LoreProcessClient } from './lore-process-client'
 import type { LoreRemoteSyncResult } from './lore-types'
 
-type RepoCatalog = { getRepos(): Repo[] }
+type RepoCatalog = Pick<
+  HostQualifiedWorktreeMetaStore,
+  'getAllWorktreeMeta' | 'getAllWorktreeMetaForHost'
+> & {
+  getRepos(): Repo[]
+}
 
 type LoreSourceControl = {
   store: RepoCatalog & { getSettings(): Pick<GlobalSettings, 'experimentalLoreVcs'> }
@@ -136,9 +146,9 @@ async function canonicalPath(path: string): Promise<string> {
 }
 
 /**
- * The root of the local Lore project a Source Control request is for, or null when it is for
- * something else: another host (a request that names a connection), or any other folder, a
- * project of its own inside the Lore project included.
+ * The Lore working copy a Source Control request is for: the root of a local Lore project or one of
+ * its workspaces. Null when it is for something else: another host (a request that names a
+ * connection), or any other folder, a project of its own inside the Lore project included.
  */
 async function findLoreProject(store: RepoCatalog, request: unknown): Promise<string | null> {
   if (!isRequest(request) || typeof request.worktreePath !== 'string' || request.connectionId) {
@@ -156,11 +166,20 @@ async function findLoreProject(store: RepoCatalog, request: unknown): Promise<st
     if (requestedPath === repositoryPath) {
       return repositoryPath
     }
+    for (const meta of Object.values(readAllWorktreeMetaForRepo(store, repo))) {
+      // The path Lore made the copy at, which also names its Lore process.
+      if (
+        isLoreWorkspace(repo, meta) &&
+        (await canonicalPath(meta.taskFolderRoot)) === requestedPath
+      ) {
+        return meta.taskFolderRoot
+      }
+    }
   }
   return null
 }
 
-/** The root of the local Lore project at `worktreePath`, or null. */
+/** The local Lore working copy at `worktreePath`, a project root or a workspace, or null. */
 export function findLocalLoreProject(
   store: RepoCatalog,
   worktreePath: string

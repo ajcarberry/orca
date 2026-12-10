@@ -111,8 +111,15 @@ export async function countLoreInstanceChanges(instancePath: string): Promise<nu
  * folder and whatever is uncommitted in it. A copy whose folder is already gone is only forgotten.
  */
 export async function deleteLoreInstance(rootPath: string, instancePath: string): Promise<void> {
-  if (instancePath === rootPath || !(await listInstancePaths(rootPath)).includes(instancePath)) {
+  if (instancePath === rootPath) {
     throw new Error('Not a workspace of this Lore repository')
+  }
+  if (!(await listInstancePaths(rootPath)).includes(instancePath)) {
+    // A folder Lore does not list is never deleted; one that is not there needs nothing.
+    if (await exists(instancePath)) {
+      throw new Error('Not a workspace of this Lore repository')
+    }
+    return
   }
   if (await exists(join(instancePath, '.lore'))) {
     await removeInstance(instancePath)
