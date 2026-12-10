@@ -205,6 +205,7 @@ export function buildFullWorktreePurgeState(
     gitStatusByWorktree: omitByWorktree(s.gitStatusByWorktree),
     remoteStatusesByWorktree: omitByWorktree(s.remoteStatusesByWorktree),
     gitStatusHeadByWorktree: omitByWorktree(s.gitStatusHeadByWorktree),
+    loreIdentityByWorktree: omitByWorktree(s.loreIdentityByWorktree),
     gitRebaseIndexObservationByWorktree: omitByWorktree(
       s.gitRebaseIndexObservationByWorktree ?? {}
     ),

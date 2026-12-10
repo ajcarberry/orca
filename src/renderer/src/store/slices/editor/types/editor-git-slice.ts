@@ -45,6 +45,9 @@ export type EditorGitSlice = {
   setGitStatus: (worktreeId: string, status: GitStatusResult) => void
   // Why: clears stale Rebasing/Merging badges on non-active worktrees without a full git status poll.
   setConflictOperation: (worktreeId: string, operation: GitConflictOperation) => void
+  /** A Lore project's branch and revision from its last status; kept apart from the worktree's git head and branch. */
+  loreIdentityByWorktree: Record<string, NonNullable<GitStatusResult['lore']>>
+  setLoreIdentity: (worktreeId: string, identity: GitStatusResult['lore']) => void
   remoteStatusesByWorktree: Record<string, GitUpstreamStatus>
   setUpstreamStatus: (worktreeId: string, status: GitUpstreamStatus) => void
   isRemoteOperationActive: boolean

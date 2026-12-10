@@ -45,7 +45,6 @@ export function useSourceControlGitHistory({
   compareBaseRef,
   compareBaseOid,
   headOid,
-  isFolder,
   isBranchVisible,
   isGitHistoryNeeded,
   isGitHistoryVisible,
@@ -60,7 +59,6 @@ export function useSourceControlGitHistory({
   compareBaseOid: string | null | undefined
   /** Git status HEAD: undefined until status is read, null for an unborn HEAD. */
   headOid: string | null | undefined
-  isFolder: boolean
   isBranchVisible: boolean
   isGitHistoryNeeded: boolean
   isGitHistoryVisible: boolean
@@ -150,7 +148,6 @@ export function useSourceControlGitHistory({
       if (
         !activeWorktreeId ||
         !worktreePath ||
-        isFolder ||
         !isBranchVisible ||
         !isGitHistoryNeeded ||
         !isGitHistoryVisible
@@ -224,7 +221,6 @@ export function useSourceControlGitHistory({
       connectionId,
       historyFence,
       isBranchVisible,
-      isFolder,
       isGitHistoryNeeded,
       isGitHistoryVisible,
       slotKey,
@@ -263,7 +259,6 @@ export function useSourceControlGitHistory({
     // A rebase or reset in a terminal must drop a picked commit that is no longer on the branch.
     statusHeadOid,
     isBranchVisible,
-    isFolder,
     isGitHistoryNeeded,
     isGitHistoryVisible,
     // Owner changes can occur without worktree/path changes; refetch rather than retain another host’s commits.

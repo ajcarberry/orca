@@ -26,6 +26,8 @@ export type WorkspaceBranchPickerProps = {
   repoId: string
   target: RuntimeClientTarget
   branch: string
+  /** Lists and creates local branches only. */
+  localOnly?: boolean
   /** Replaces the generic agent notice, e.g. when the working agent is this chat's own. */
   agentNotice?: string
   trigger?: ReactNode
@@ -68,6 +70,7 @@ export function WorkspaceBranchPicker({
   repoId,
   target,
   branch,
+  localOnly = false,
   agentNotice,
   trigger,
   refreshOnOpen = false,
@@ -168,6 +171,7 @@ export function WorkspaceBranchPicker({
       onCopyBranch={onCopyBranch}
       context={{ target, worktreeId, worktreePath }}
       repoId={repoId}
+      localOnly={localOnly}
       hostId={hostId}
       hostLabel={hostLabel}
       workspaceLabel={workspaceLabel}

@@ -85,7 +85,7 @@ export function useSourceControlFileProjection({
   sourceControlGroupOrder,
   activeWorktreeId,
   worktreePath,
-  isFolder,
+  hasHistory,
   collapsedTreeDirs,
   expandedSubmoduleKeys,
   submoduleStatusByKey,
@@ -101,7 +101,8 @@ export function useSourceControlFileProjection({
   sourceControlGroupOrder: readonly SourceControlDisplaySectionArea[]
   activeWorktreeId: string | null
   worktreePath: string | null
-  isFolder: boolean
+  /** Git history, or a Lore project's revisions; a plain folder has neither. */
+  hasHistory: boolean
   collapsedTreeDirs: Set<string>
   expandedSubmoduleKeys: Set<string>
   submoduleStatusByKey: Record<string, SubmoduleStatusState>
@@ -113,7 +114,7 @@ export function useSourceControlFileProjection({
 
   const fileFilterState = useMemo(() => getSourceControlFileFilterState(filterQuery), [filterQuery])
   const normalizedFilter = fileFilterState.normalizedFilter
-  const isGitHistoryVisible = Boolean(activeWorktreeId && worktreePath && !isFolder)
+  const isGitHistoryVisible = Boolean(activeWorktreeId && worktreePath && hasHistory)
   const scopedBranchEntries =
     changeScopeKind === 'all'
       ? branchEntries

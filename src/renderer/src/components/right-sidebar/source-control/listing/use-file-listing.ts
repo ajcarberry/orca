@@ -34,6 +34,7 @@ export function useSourceControlFileListing({
   headOid,
   isBranchVisible,
   isFolder,
+  isLore,
   isGitHistoryNeeded,
   isMac,
   refreshActiveGitStatusAfterMutation,
@@ -62,6 +63,7 @@ export function useSourceControlFileListing({
   headOid: string | null | undefined
   isBranchVisible: boolean
   isFolder: boolean
+  isLore: boolean
   isGitHistoryNeeded: boolean
   isMac: boolean
   refreshActiveGitStatusAfterMutation: SourceControlStatusRefresh['refreshActiveGitStatusAfterMutation']
@@ -107,7 +109,7 @@ export function useSourceControlFileListing({
     sourceControlGroupOrder,
     activeWorktreeId,
     worktreePath,
-    isFolder,
+    hasHistory: !isFolder || isLore,
     collapsedTreeDirs,
     expandedSubmoduleKeys,
     submoduleStatusByKey,
@@ -128,7 +130,6 @@ export function useSourceControlFileListing({
           ? undefined
           : (branchSummary.baseOid ?? null),
       headOid,
-      isFolder,
       isBranchVisible,
       isGitHistoryNeeded,
       isGitHistoryVisible,

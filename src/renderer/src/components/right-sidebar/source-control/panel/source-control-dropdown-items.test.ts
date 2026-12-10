@@ -100,6 +100,45 @@ describe('resolveDropdownItems order and labels', () => {
   })
 })
 
+describe('resolveDropdownItems for a Lore project', () => {
+  const lore: DropdownActionInputs = {
+    ...STATES.staged,
+    upstreamStatus: { hasUpstream: false, ahead: 0, behind: 0, loreRemoteState: { state: 'none' } },
+    rebaseBaseRef: null,
+    rebaseBehindCount: null,
+    loreActions: true
+  }
+  const rows = (inputs: DropdownActionInputs): string[] =>
+    resolveDropdownItems(inputs).map((entry) =>
+      entry.kind === 'separator'
+        ? '---'
+        : `${entry.kind} ${entry.label}${entry.disabled ? ' (disabled)' : ''}`
+    )
+
+  it('offers exactly Commit, Push and Sync, with Sync running the plain pull', () => {
+    expect(rows(lore)).toEqual(['commit Commit', 'push Push', 'pull Sync'])
+    // Whatever the remote state, Lore never gets the git rows.
+    expect(rows({ ...lore, upstreamStatus: STATES.diverged.upstreamStatus })).toEqual([
+      'commit Commit',
+      'push Push',
+      'pull Sync'
+    ])
+  })
+
+  it('holds Push and Sync while another remote action runs', () => {
+    expect(rows({ ...lore, isRemoteOperationActive: true, inFlightRemoteOpKind: 'push' })).toEqual([
+      'commit Commit (disabled)',
+      'push Push (disabled)',
+      'pull Sync (disabled)'
+    ])
+  })
+
+  it('keeps the git rows for a project that is not Lore', () => {
+    // Unpublished with Commit as the primary: git lists only its Fetch fallback here.
+    expect(rows({ ...lore, loreActions: false })).toEqual(['fetch Fetch'])
+  })
+})
+
 describe('resolveDropdownItems owner-approved differences from main', () => {
   it('hides Rebase while tracked edits would make Git refuse it', () => {
     expect(menuRows(CHANGED_STATES.dirtyWithoutAutoStash)).not.toContain('rebase_base ↓299')

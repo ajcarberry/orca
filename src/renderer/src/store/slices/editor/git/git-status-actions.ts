@@ -81,6 +81,7 @@ export function createGitStatusActions(
         get().setConflictOperation(worktreeId, status.conflictOperation)
         return
       }
+      get().setLoreIdentity(worktreeId, status.lore)
       const filesBefore = ORCA_LAYOUT_OWNER_IS_MAIN ? get().openFiles : null
       set((s) => {
         const hadStatusEntry = Object.hasOwn(s.gitStatusByWorktree, worktreeId)

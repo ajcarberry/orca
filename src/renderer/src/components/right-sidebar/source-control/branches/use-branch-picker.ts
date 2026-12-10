@@ -25,6 +25,8 @@ const EMPTY_LOCAL: RuntimeGitLocalBranches = { current: null, branches: [] }
 export type BranchPickerOptions = {
   context: RuntimeGitContext
   repoId: string
+  /** Skips the remote-branch search, for a project with no remote branches (Lore). */
+  localOnly?: boolean
   hostId: ExecutionHostId
   hostLabel: string
   /** Names the workspace in a result that arrives after the user moved on. */
@@ -57,7 +59,7 @@ export function useBranchPicker(options: BranchPickerOptions) {
   const [pending, setPending] = useState(false)
   const inFlight = useRef(false)
   const generation = useRef(0)
-  const { context, repoId, hostId, workspaces } = options
+  const { context, repoId, hostId, workspaces, localOnly = false } = options
   const { target, worktreeId, worktreePath } = context
   const route = useMemo(
     () => ({ target, worktreeId, worktreePath }),
@@ -93,7 +95,7 @@ export function useBranchPicker(options: BranchPickerOptions) {
     }
   }, [open, route])
   useEffect(() => {
-    if (!open) {
+    if (!open || localOnly) {
       return
     }
     let stale = false
@@ -120,7 +122,7 @@ export function useBranchPicker(options: BranchPickerOptions) {
       stale = true
       clearTimeout(timer)
     }
-  }, [open, query, repoId, route])
+  }, [localOnly, open, query, repoId, route])
   useEffect(
     () => () => {
       generation.current += 1

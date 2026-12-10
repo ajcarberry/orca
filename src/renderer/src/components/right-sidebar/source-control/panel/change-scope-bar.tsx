@@ -97,6 +97,7 @@ export function SourceControlChangeScopeBar({
     entries,
     gitHistoryContextKey,
     gitHistoryState,
+    isLore,
     refreshGitHistory,
     resolveSplitTargetGroupId,
     setBaseRefDialogOpen,
@@ -250,6 +251,7 @@ export function SourceControlChangeScopeBar({
           uncommittedDetail={uncommittedScopeDetail(t, uncommitted.files)}
           historyContextKey={gitHistoryContextKey}
           historyState={gitHistoryState}
+          revisionsReadOnly={isLore}
           graphSupported={graphSupported}
           onOpenGitGraph={() => {
             void openGitGraph(

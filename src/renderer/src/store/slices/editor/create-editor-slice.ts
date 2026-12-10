@@ -22,6 +22,7 @@ import { createOpenConflictReview } from './git/open-conflict-review'
 import { createCheckRunDetailsActions } from './checks/check-run-details-actions'
 import { createEditorCursorLine } from './focus/editor-cursor-line'
 import { createGitStatusActions } from './git/git-status-actions'
+import { createLoreIdentityState } from './git/lore-identity-state'
 import { createGitRemoteStatus } from './git/git-remote-status'
 import { createGitRemotePushPull } from './git/git-remote-push-pull'
 import { createGitRemoteSync } from './git/git-remote-sync'
@@ -54,6 +55,7 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
   ...createCheckRunDetailsActions(set, get),
   ...createEditorCursorLine(set, get),
   ...createGitStatusActions(set, get),
+  ...createLoreIdentityState(set),
   ...createGitRemoteStatus(set, get),
   ...createGitRemotePushPull(set, get),
   ...createGitRemoteSync(set, get),

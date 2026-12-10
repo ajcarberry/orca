@@ -39,6 +39,7 @@ export function useSourceControlPanelFoundation() {
     gitStatusLoaded,
     isBranchVisible,
     isFolder,
+    isLore,
     isMac,
     openSettingsPage,
     openSettingsTarget,
@@ -72,6 +73,7 @@ export function useSourceControlPanelFoundation() {
     headOid: gitStatusLoaded ? (activeGitStatusHead ?? null) : undefined,
     isBranchVisible,
     isFolder,
+    isLore,
     // History feeds only the scope menu and a picked commit's existence check.
     isGitHistoryNeeded: changeScopeMenuOpen || changeScope.kind === 'commit',
     isMac,

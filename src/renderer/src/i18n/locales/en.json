@@ -26639,6 +26639,19 @@
       "failedTitle": "{{count}} required secret(s) failed to resolve",
       "attentionTitle": "{{count}} required secret(s) need attention",
       "configure": "Configure"
+    },
+    "lore": {
+      "remote": {
+        "none": "No remote",
+        "notSignedIn": "Not signed in",
+        "unreachable": "Server unreachable",
+        "diverged": "Ahead of and behind remote",
+        "ahead": "Ahead of remote",
+        "behind": "Behind remote",
+        "upToDate": "Up to date"
+      },
+      "push": "Push committed revisions to the remote",
+      "sync": "Bring this checkout to the remote's latest revision"
     }
   },
   "agentsSidebarIntro": {

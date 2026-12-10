@@ -20,6 +20,7 @@ import { SourceControlOperationRow } from './panel-operation-row'
 import { TaskFolderUnifiedSourceControl } from './TaskFolderUnifiedSourceControl'
 import { useTaskFolderSourceControlRoute } from './use-task-folder-source-control-route'
 import { ProjectSecretsMissingBanner } from './ProjectSecretsMissingBanner'
+import { LoreHeadIdentity, loreHeadDisplay } from './lore-head-identity'
 
 export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
   const { currentWorktreeId, model, worktreePath } = props
@@ -66,8 +67,10 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
     suppressedGitHubPRState,
     visibleCreatePrHeaderAction
   } = model
+  // Lore lists its revisions in the scope menu but has no Git Graph.
+  const isGitGraphVisible = isGitHistoryVisible && !model.isLore
   // One probe per panel: the header Graph button and the scope menu's Graph item share it.
-  const graphSupport = useGitGraphSupport(currentWorktreeId, isGitHistoryVisible)
+  const graphSupport = useGitGraphSupport(currentWorktreeId, isGitGraphVisible)
   // A folder card's header owns filter, Graph and overflow; the selected panel's file-list header does.
   const scope = useSourceControlScope()
   const embedded = scope !== null
@@ -95,7 +98,7 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
     branchCompareRefreshDisabled: !branchSummary || branchSummary.status === 'loading',
     diffCommentCount,
     onExpandNotes: () => setDiffCommentsExpanded(true),
-    onOpenGitGraph: isGitHistoryVisible ? () => openGraph() : undefined,
+    onOpenGitGraph: isGitGraphVisible ? () => openGraph() : undefined,
     gitGraphDisabled: graphSupport.support !== true
   }
   const filter = {
@@ -138,7 +141,9 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
       >
         <SourceControlHeaderToolbar
           headControl={
-            gitIdentityDisplay?.kind === 'branch' && !model.isFolder ? (
+            model.isLore ? (
+              <LoreHeadIdentity model={model} />
+            ) : gitIdentityDisplay?.kind === 'branch' && !model.isFolder ? (
               <SourceControlBranchPicker model={model} />
             ) : undefined
           }
@@ -156,14 +161,14 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
           branchSummary={branchSummary}
           branchLineTotal={branchLineTotal}
           compareBaseRef={compareBaseRef}
-          headDisplay={gitIdentityDisplay}
+          headDisplay={model.isLore ? loreHeadDisplay(model.loreIdentity) : gitIdentityDisplay}
           operationRow={
             model.conflictOperation === 'unknown' ? null : (
               <SourceControlOperationRow model={model} worktreeId={currentWorktreeId} />
             )
           }
           graphControl={
-            isGitHistoryVisible ? (
+            isGitGraphVisible ? (
               <GitGraphOpenButton
                 worktreeId={currentWorktreeId}
                 support={graphSupport}

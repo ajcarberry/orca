@@ -18,6 +18,7 @@ import {
   type CommitDropdownCopy
 } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-commit-items'
 import { buildRemoteDropdownItems } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-remote-items'
+import type { RemoteDropdownCopy } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-remote-copy'
 import { localizedRemoteCopy } from './source-control-dropdown-remote-localized-copy'
 import { buildHostedReviewDropdownItems } from '../review/source-control-dropdown-review-items'
 
@@ -206,6 +207,28 @@ const HIDDEN_AFTER_ORCA_REBASE = new Set<DropdownActionKind>([
   'commit_sync'
 ])
 
+/** Lore reports no counts, so its rows carry no status. Sync is Lore's pull: it moves the checkout to the remote's latest revision. */
+function loreRemoteItems(
+  globalBusy: boolean,
+  copy: RemoteDropdownCopy,
+  t: Translate
+): DropdownItem[] {
+  return [
+    {
+      kind: 'push',
+      label: copy.push,
+      title: t('sourceControl.lore.push', 'Push committed revisions to the remote'),
+      disabled: globalBusy
+    },
+    {
+      kind: 'pull',
+      label: copy.sync,
+      title: t('sourceControl.lore.sync', "Bring this checkout to the remote's latest revision"),
+      disabled: globalBusy
+    }
+  ]
+}
+
 /** List only actions that can run right now, minus the primary; Fetch always stays as the refresh path. */
 export function resolveDropdownItems(
   inputs: DropdownActionInputs,
@@ -213,11 +236,12 @@ export function resolveDropdownItems(
 ): DropdownEntry[] {
   const ctx = deriveDropdownActionContext(inputs)
   const { commit, commitPush, commitSync } = buildCommitDropdownItems(ctx, localizedCommitCopy(t))
-  if (inputs.localActionsOnly) {
-    return [commit]
+  const remoteCopy = localizedRemoteCopy(t)
+  if (inputs.loreActions) {
+    return [commit, ...loreRemoteItems(ctx.globalBusy, remoteCopy, t)]
   }
   const { push, forcePush, pull, fastForward, sync, rebase, fetch, publish } =
-    buildRemoteDropdownItems(ctx, localizedRemoteCopy(t))
+    buildRemoteDropdownItems(ctx, remoteCopy)
   const { createPR, pushCreatePR } = buildHostedReviewDropdownItems(ctx, t)
   const { conflictOperation, isPullRequestOperationActive, globalBusy, shouldForcePushWithLease } =
     ctx

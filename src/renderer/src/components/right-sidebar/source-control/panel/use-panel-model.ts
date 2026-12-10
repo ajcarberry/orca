@@ -56,7 +56,7 @@ export function useSourceControlPanelModel() {
     isCreatePrIntentInFlight,
     isCreatingPr,
     isExecutingBulk,
-    isFolder,
+    hasSourceControl,
     isHostedReviewCreationLoading,
     isHostedReviewStateLoading,
     isRemoteOperationActive,
@@ -140,7 +140,7 @@ export function useSourceControlPanelModel() {
     effectiveBaseRef,
     rebaseMenu: rebaseModel,
     suppressPullAfterRebase,
-    localActionsOnly: isFolder
+    loreActions: foundation.isLore
   })
   const handleRelinkSuppressedGitHubPR = useCallback(() => {
     if (!activeWorktree || !activeWorktreeId || suppressedGitHubPRState?.status !== 'matched') {
@@ -184,7 +184,7 @@ export function useSourceControlPanelModel() {
     activeWorktreeId,
     fetchUpstreamStatus,
     isBranchVisible,
-    isFolder,
+    hasSourceControl,
     worktreePath
   })
   const gitHistoryCommitActions = useGitHistoryCommitActions({

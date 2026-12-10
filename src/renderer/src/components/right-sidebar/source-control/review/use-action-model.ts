@@ -43,7 +43,7 @@ export function useSourceControlActionModel({
   effectiveBaseRef,
   rebaseMenu,
   suppressPullAfterRebase,
-  localActionsOnly
+  loreActions
 }: {
   grouped: SourceControlEntryGroups
   commitMessage: string
@@ -76,8 +76,8 @@ export function useSourceControlActionModel({
     'rebaseBehindCount' | 'rebaseBlockedByDirtyTree' | 'rebaseContinueState'
   >
   suppressPullAfterRebase: boolean
-  /** A folder-layout project that lists changes (Lore) commits locally; remote and review actions need git. */
-  localActionsOnly: boolean
+  /** A Lore project commits, pushes and syncs; every other remote and review action needs git. */
+  loreActions: boolean
 }) {
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
@@ -100,6 +100,8 @@ export function useSourceControlActionModel({
     return grouped.staged.some((entry) => unstagedPaths.has(entry.path))
   }, [grouped.staged, grouped.unstaged])
 
+  // Lore reports no counts and has no branch to publish, so its primary stays Stage or Commit.
+  const primaryUpstreamStatus = loreActions ? undefined : remoteStatusForActions
   const primaryAction = useMemo(
     () =>
       resolveCommitAreaPrimaryAction({
@@ -111,7 +113,7 @@ export function useSourceControlActionModel({
         hasUnresolvedConflicts: unresolvedConflictCount > 0,
         isCommitting,
         isRemoteOperationActive: isRemoteOperationActive || isAbortingOperation,
-        upstreamStatus: remoteStatusForActions,
+        upstreamStatus: primaryUpstreamStatus,
         prState: hostedReviewStateForActions,
         isPRStateLoading: isHostedReviewStateLoading,
         inFlightRemoteOpKind,
@@ -144,7 +146,7 @@ export function useSourceControlActionModel({
       branchSummary?.commitsAhead,
       branchSummary?.status,
       branchName,
-      remoteStatusForActions,
+      primaryUpstreamStatus,
       unresolvedConflictCount
     ]
   )
@@ -231,7 +233,7 @@ export function useSourceControlActionModel({
   const dropdownItems = useMemo(
     () =>
       resolveDropdownItems({
-        localActionsOnly,
+        loreActions,
         stagedCount: grouped.staged.length,
         hasUnstagedChanges,
         hasStageableChanges,
@@ -259,7 +261,7 @@ export function useSourceControlActionModel({
         primaryActionKind: primaryAction.disabled ? undefined : primaryAction.kind
       }),
     [
-      localActionsOnly,
+      loreActions,
       rebaseBehindCount,
       rebaseContinueState,
       rebaseBlockedByDirtyTree,

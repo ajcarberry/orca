@@ -43,6 +43,10 @@ export function useWorkspaceCopyStatus({
   const head = useAppStore((state) =>
     owner ? state.gitStatusHeadByWorktree?.[worktreeId] : undefined
   )
+  // A Lore status carries no head; its own branch and revision show that the status was read.
+  const loreStatusRead = useAppStore((state) =>
+    owner ? state.loreIdentityByWorktree[worktreeId] !== undefined : false
+  )
   const slotReadError = useAppStore((state) =>
     owner ? state.gitStatusReadErrorByWorktree?.[worktreeId] : undefined
   )
@@ -111,7 +115,7 @@ export function useWorkspaceCopyStatus({
   }, [open, owner, slotTrusted, refreshOnOpen, worktreeId, hostId, worktreePath, key])
   if (slotTrusted) {
     return {
-      statusKnown: head !== undefined,
+      statusKnown: head !== undefined || loreStatusRead,
       statusReadError: slotReadError,
       conflictOperation: slotConflict ?? 'unknown',
       entries: slotEntries ?? NO_ENTRIES

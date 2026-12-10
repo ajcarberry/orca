@@ -3,13 +3,22 @@ import type { SourceControlPanelModel } from '../panel/use-panel-model'
 import { requireGitOwnerTarget } from '../sync/worktree-git-owner-target'
 import { WorkspaceBranchPicker } from './WorkspaceBranchPicker'
 
-export function SourceControlBranchPicker({ model }: { model: SourceControlPanelModel }) {
+export function SourceControlBranchPicker({
+  model,
+  branch,
+  localOnly = false
+}: {
+  model: SourceControlPanelModel
+  /** Replaces the worktree's git branch, for a project that keeps its branch elsewhere (Lore). */
+  branch?: string
+  /** Lists and creates local branches only, for a project with no remote branches to find. */
+  localOnly?: boolean
+}) {
   const {
     activeWorktree,
     activeWorktreeId,
     activeRepoTarget,
     activeRepo,
-    branchName,
     recordBranchSwitchOutcome,
     refreshActiveGitStatusAfterMutation
   } = model
@@ -27,7 +36,8 @@ export function SourceControlBranchPicker({ model }: { model: SourceControlPanel
       hostId={activeWorktree.hostId ?? 'local'}
       repoId={activeRepo.id}
       target={requireGitOwnerTarget(activeRepoTarget)}
-      branch={branchName}
+      branch={branch ?? model.branchName}
+      localOnly={localOnly}
       onLanded={onLanded}
     />
   )

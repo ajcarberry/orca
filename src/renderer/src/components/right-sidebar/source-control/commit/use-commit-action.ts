@@ -23,6 +23,8 @@ export function useSourceControlCommitAction({
   beginGitBranchCompareRequest,
   commitMessage,
   compareBaseRef,
+  fetchUpstreamStatus,
+  isLore,
   operationStore,
   refreshActiveGitStatusAfterMutation,
   refreshBranchCompareRef,
@@ -38,6 +40,8 @@ export function useSourceControlCommitAction({
   beginGitBranchCompareRequest: SourceControlStoreActions['beginGitBranchCompareRequest']
   commitMessage: string
   compareBaseRef: string | null
+  fetchUpstreamStatus: SourceControlStoreActions['fetchUpstreamStatus']
+  isLore: boolean
   operationStore: SourceControlWorktreeOperationState['operationStore']
   refreshActiveGitStatusAfterMutation: SourceControlStatusRefresh['refreshActiveGitStatusAfterMutation']
   refreshBranchCompareRef: React.RefObject<() => Promise<void>>
@@ -109,6 +113,16 @@ export function useSourceControlCommitAction({
             if (!options?.target) {
               void refreshActiveGitStatusAfterMutation()
             }
+            if (isLore) {
+              // Lore's remote state is read on demand, never by polling; a commit moves it ahead.
+              void fetchUpstreamStatus(
+                target.worktreeId,
+                target.worktreePath,
+                target.connectionId,
+                undefined,
+                { runtimeTarget: target.target }
+              )
+            }
             // Set compare loading immediately so No changes cannot flash before the post-commit comparison arrives.
             if (!options?.target && compareBaseRef) {
               beginGitBranchCompareRequest(
@@ -145,6 +159,8 @@ export function useSourceControlCommitAction({
       beginGitBranchCompareRequest,
       commitMessage,
       compareBaseRef,
+      fetchUpstreamStatus,
+      isLore,
       operationStore,
       refreshActiveGitStatusAfterMutation,
       refreshBranchCompareRef,

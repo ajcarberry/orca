@@ -46,7 +46,6 @@ export function Probe(props: {
   branchName?: string
   compareBaseRef?: string | null
   compareBaseOid?: string | null
-  isFolder?: boolean
   isBranchVisible?: boolean
   headOid?: string | null
   headUnknown?: boolean
@@ -62,7 +61,6 @@ export function Probe(props: {
     compareBaseRef: props.compareBaseRef === undefined ? 'origin/main' : props.compareBaseRef,
     compareBaseOid: props.compareBaseOid ?? null,
     headOid: props.headUnknown ? undefined : (props.headOid ?? null),
-    isFolder: props.isFolder ?? false,
     isBranchVisible: props.isBranchVisible ?? true,
     isGitHistoryNeeded: props.isGitHistoryNeeded ?? true,
     isGitHistoryVisible: props.isGitHistoryVisible ?? true,

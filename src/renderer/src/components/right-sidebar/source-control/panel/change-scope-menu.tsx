@@ -8,7 +8,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
+import { menuIndicatorItemVariants } from '@/components/ui/menu-item'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import type { GitHistoryItem } from '../../../../../../shared/git/history/git-history-types'
 import type { GitHistoryPanelState } from '../sync/use-git-history'
 import { formatGitHistoryAge } from '../sync/git-history-format'
@@ -88,6 +90,7 @@ export function SourceControlChangeScopeMenuContent({
   uncommittedDetail,
   historyContextKey,
   historyState,
+  revisionsReadOnly,
   graphSupported,
   onOpenGitGraph,
   onRetry
@@ -100,6 +103,8 @@ export function SourceControlChangeScopeMenuContent({
   uncommittedDetail: string
   historyContextKey: string
   historyState: GitHistoryPanelState
+  /** Lore revisions are listed, not picked: Lore has no commit diff, and no Git Graph. */
+  revisionsReadOnly: boolean
   graphSupported: boolean
   onOpenGitGraph: () => void
   onRetry: () => void
@@ -226,11 +231,24 @@ export function SourceControlChangeScopeMenuContent({
             />
           </div>
         ) : null}
-        {visibleCommits.map((item) => (
-          <DropdownMenuRadioItem key={item.id} value={`commit:${item.id}`} className="items-start">
-            <ScopeItemText title={item.subject} detail={commitMetaLine(item, intlLocale)} />
-          </DropdownMenuRadioItem>
-        ))}
+        {visibleCommits.map((item) =>
+          revisionsReadOnly ? (
+            <div
+              key={item.id}
+              className={cn(menuIndicatorItemVariants({ density: 'compact' }), 'items-start')}
+            >
+              <ScopeItemText title={item.subject} detail={commitMetaLine(item, intlLocale)} />
+            </div>
+          ) : (
+            <DropdownMenuRadioItem
+              key={item.id}
+              value={`commit:${item.id}`}
+              className="items-start"
+            >
+              <ScopeItemText title={item.subject} detail={commitMetaLine(item, intlLocale)} />
+            </DropdownMenuRadioItem>
+          )
+        )}
       </DropdownMenuRadioGroup>
       {historyState.status === 'error' ? (
         <div className="flex items-center gap-2 px-2.5 py-1 text-xs text-muted-foreground">
@@ -274,14 +292,18 @@ export function SourceControlChangeScopeMenuContent({
                   )}
         </div>
       ) : null}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem disabled={!graphSupported} onSelect={onOpenGitGraph}>
-        <GitGraph className="size-3.5 text-muted-foreground" />
-        {t(
-          'auto.components.right.sidebar.SourceControl.scopeOlderHistory',
-          'Older history in Git Graph'
-        )}
-      </DropdownMenuItem>
+      {revisionsReadOnly ? null : (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={!graphSupported} onSelect={onOpenGitGraph}>
+            <GitGraph className="size-3.5 text-muted-foreground" />
+            {t(
+              'auto.components.right.sidebar.SourceControl.scopeOlderHistory',
+              'Older history in Git Graph'
+            )}
+          </DropdownMenuItem>
+        </>
+      )}
     </DropdownMenuContent>
   )
 }

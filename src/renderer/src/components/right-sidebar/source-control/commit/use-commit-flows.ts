@@ -50,6 +50,8 @@ export function useSourceControlCommitFlows(foundation: SourceControlPanelFounda
     beginGitBranchCompareRequest,
     commitMessage,
     compareBaseRef,
+    fetchUpstreamStatus: foundation.fetchUpstreamStatus,
+    isLore: foundation.isLore,
     operationStore,
     refreshActiveGitStatusAfterMutation,
     refreshBranchCompareRef,

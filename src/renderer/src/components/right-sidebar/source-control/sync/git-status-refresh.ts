@@ -44,6 +44,22 @@ export type GitStatusRefreshDeps = {
   ) => Promise<GitUpstreamStatus | null>
 }
 
+function applyGitStatus(
+  deps: Pick<GitStatusRefreshDeps, 'setGitStatus' | 'updateWorktreeGitIdentity'>,
+  worktreeId: string,
+  status: GitStatusResult,
+  ownerHostId: ExecutionHostId | null
+): void {
+  deps.setGitStatus(worktreeId, status)
+  // Read shell-driven branch changes from git status --branch without another worktree-list poll.
+  deps.updateWorktreeGitIdentity(
+    worktreeId,
+    // Detached HEAD needs explicit null to clear any stale branch name.
+    { head: status.head, branch: status.branch ?? (status.head ? null : undefined) },
+    ownerHostId
+  )
+}
+
 async function fetchAndApplyAutomaticUpstreamStatus({
   target,
   worktreeId,
@@ -143,18 +159,12 @@ export async function refreshGitStatusForWorktree({
       return
     }
 
-    deps.setGitStatus(worktreeId, status)
-    // Read shell-driven branch changes from git status --branch without another worktree-list poll.
-    deps.updateWorktreeGitIdentity(
-      worktreeId,
-      {
-        head: status.head,
-        // Detached HEAD needs explicit null to clear any stale branch name.
-        branch: status.branch ?? (status.head ? null : undefined)
-      },
-      ownerHostId
-    )
+    applyGitStatus(deps, worktreeId, status, ownerHostId)
     request?.onStatusAccepted?.(status)
+    // Lore's remote state asks the server through the queue local work uses, so polling never reads it.
+    if (status.lore) {
+      return
+    }
     if (pushTarget) {
       // Use Orca's explicit publish target for PR-created worktrees rather than Git's configured upstream.
       const cachedUpstreamStatus = getCachedAutomaticPushTargetUpstreamStatus({
@@ -278,17 +288,7 @@ export async function refreshGitStatusForWorktreeStrict({
     }
   )
 
-  deps.setGitStatus(worktreeId, status)
-  // Read shell-driven branch changes from git status --branch without another worktree-list poll.
-  deps.updateWorktreeGitIdentity(
-    worktreeId,
-    {
-      head: status.head,
-      // Detached HEAD needs explicit null to clear any stale branch name.
-      branch: status.branch ?? (status.head ? null : undefined)
-    },
-    ownerHostId
-  )
+  applyGitStatus(deps, worktreeId, status, ownerHostId)
   if (pushTarget) {
     // Use Orca's explicit publish target for PR-created worktrees rather than Git's configured upstream.
     const upstreamStatus = await getRuntimeGitUpstreamStatus(
